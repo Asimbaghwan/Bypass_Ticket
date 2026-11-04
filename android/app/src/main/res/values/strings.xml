@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Bypass Ticket</string>
+    <string name="title_activity_main">Bypass Ticket</string>
+    <string name="package_name">com.asimbaghwan.bypassticket</string>
+    <string name="custom_url_scheme">com.asimbaghwan.bypassticket</string>
+</resources>

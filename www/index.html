@@ -28,7 +28,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
@@ -326,6 +325,9 @@
 
         <div class="flex min-h-[48px] justify-center">
           <div id="buttonDiv" class="flex justify-center" aria-label="Sign in with Google"></div>
+          <button id="nativeGoogleSignIn" type="button" hidden disabled class="interactive rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60">
+            Continue with Google
+          </button>
         </div>
         <p id="authMessage" class="mt-3 min-h-5 text-center text-xs text-rose-300" role="status" aria-live="polite"></p>
 
@@ -460,7 +462,18 @@
 
   <script>
     // Replace this placeholder with the Web client ID from Google Cloud Console.
-    const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+    const GOOGLE_WEB_CLIENT_ID = '1005085884078-5hg7jrfei8t4n3m0pc3245enffp1k1fu.apps.googleusercontent.com';
+    // Replace this placeholder with the Android OAuth client ID from Google Cloud Console.
+    const GOOGLE_ANDROID_CLIENT_ID = 'YOUR_GOOGLE_ANDROID_CLIENT_ID.apps.googleusercontent.com';
+    const capacitor = window.Capacitor;
+    const isNativeApp = Boolean(
+      capacitor &&
+      typeof capacitor.isNativePlatform === 'function' &&
+      capacitor.isNativePlatform()
+    );
+    const isAndroidApp = isNativeApp &&
+      typeof capacitor.getPlatform === 'function' &&
+      capacitor.getPlatform() === 'android';
     const PROFILE_KEY = 'bypass-profile-v1';
     const loginScreen = document.getElementById('loginScreen');
     const editorScreen = document.getElementById('editorScreen');
@@ -473,7 +486,7 @@
     const documentWorkspace = document.getElementById('documentWorkspace');
     const annotationToolbar = document.getElementById('annotationToolbar');
     const authMessage = document.getElementById('authMessage');
-    let googleInitAttempts = 0;
+    let nativeGoogleAuth = null;
     let activeAnnotation = null;
     let imageObjectUrl = null;
     let ocrWorker = null;
@@ -504,7 +517,7 @@
       document.title = 'Untitled document — Bypass Studio';
     }
 
-    function handleGoogleCredential(response) {
+    function handleCredentialResponse(response) {
       if (!response || !response.credential) {
         authMessage.textContent = 'Google sign-in did not return a credential. Please try again.';
         return;
@@ -526,22 +539,18 @@
 
     function initializeGoogleSignIn() {
       if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-        googleInitAttempts += 1;
-        if (googleInitAttempts < 40) {
-          window.setTimeout(initializeGoogleSignIn, 250);
-        } else {
-          authMessage.textContent = 'Google sign-in could not load. Check your connection or use demo mode.';
-        }
+        authMessage.textContent = 'Google sign-in could not load. Check your connection or use demo mode.';
         return;
       }
-      if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes('YOUR_GOOGLE_CLIENT_ID')) {
+
+      if (!GOOGLE_WEB_CLIENT_ID || GOOGLE_WEB_CLIENT_ID.includes('YOUR_GOOGLE_WEB_CLIENT_ID')) {
         authMessage.textContent = 'Add your Google Web client ID in the code to enable Google sign-in.';
         return;
       }
 
       window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: handleGoogleCredential,
+        client_id: GOOGLE_WEB_CLIENT_ID,
+        callback: handleCredentialResponse,
         auto_select: false,
         context: 'signin',
       });
@@ -554,7 +563,81 @@
         width: 300,
       });
     }
-    initializeGoogleSignIn();
+
+    function configureGoogleSignIn() {
+      if (isNativeApp) {
+        if (!isAndroidApp) {
+          authMessage.textContent = 'Native Google sign-in is currently configured for Android only.';
+          return;
+        }
+
+        if (!GOOGLE_ANDROID_CLIENT_ID || GOOGLE_ANDROID_CLIENT_ID.includes('YOUR_GOOGLE_ANDROID_CLIENT_ID')) {
+          authMessage.textContent = 'Add your Google Android client ID in the code to enable native sign-in.';
+          return;
+        }
+
+        if (!capacitor || typeof capacitor.registerPlugin !== 'function') {
+          authMessage.textContent = 'The Capacitor Google sign-in plugin is unavailable.';
+          return;
+        }
+
+        nativeGoogleAuth = capacitor.registerPlugin('GoogleAuth');
+        const nativeGoogleButton = document.getElementById('nativeGoogleSignIn');
+        nativeGoogleButton.hidden = false;
+
+        nativeGoogleButton.addEventListener('click', async () => {
+          authMessage.textContent = '';
+          nativeGoogleButton.disabled = true;
+          try {
+            const user = await nativeGoogleAuth.signIn();
+            const idToken = user && user.authentication && user.authentication.idToken;
+            if (!idToken) {
+              throw new Error('The native Google sign-in response did not contain an ID token.');
+            }
+            handleCredentialResponse({ credential: idToken });
+          } catch (error) {
+            console.error('Native Google sign-in failed.', error);
+            authMessage.textContent = 'Google sign-in failed or was canceled. Please try again.';
+          } finally {
+            nativeGoogleButton.disabled = false;
+          }
+        });
+
+        nativeGoogleAuth.initialize({
+          clientId: GOOGLE_ANDROID_CLIENT_ID,
+          scopes: ['profile', 'email'],
+        }).then(() => {
+          nativeGoogleButton.disabled = false;
+        }).catch((error) => {
+          console.error('Unable to initialize native Google sign-in.', error);
+          nativeGoogleButton.hidden = true;
+          authMessage.textContent = 'Native Google sign-in could not be initialized. Check the Android OAuth configuration.';
+        });
+        return;
+      }
+
+      if (!GOOGLE_WEB_CLIENT_ID || GOOGLE_WEB_CLIENT_ID.includes('YOUR_GOOGLE_WEB_CLIENT_ID')) {
+        authMessage.textContent = 'Add your Google Web client ID in the code to enable Google sign-in.';
+        return;
+      }
+
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        initializeGoogleSignIn();
+        return;
+      }
+
+      const googleIdentityScript = document.createElement('script');
+      googleIdentityScript.src = 'https://accounts.google.com/gsi/client';
+      googleIdentityScript.async = true;
+      googleIdentityScript.defer = true;
+      googleIdentityScript.onload = initializeGoogleSignIn;
+      googleIdentityScript.onerror = () => {
+        authMessage.textContent = 'Google sign-in could not load. Check your connection or use demo mode.';
+      };
+      document.head.appendChild(googleIdentityScript);
+    }
+
+    configureGoogleSignIn();
 
     document.getElementById('demoLogin').addEventListener('click', () => {
       showEditor({ name: 'Bypass Demo' });
