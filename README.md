@@ -238,6 +238,15 @@ The live site is deployed automatically from the `main` branch by
 
 ## Android app
 
+### Download the APK
+
+📲 **[Download Bypass-Ticket-v1.0.0.apk](https://github.com/Asimbaghwan/Bypass_Ticket/releases/download/v1.0.0/Bypass-Ticket-v1.0.0.apk)** — v1.0.1 debug build, ~4.3 MB.
+
+Install it on any Android phone (allow "Install unknown apps" when prompted) and sign in with Google.
+Native sign-in uses the Capacitor Google Auth plugin through the bridge's `nativePromise()` API; the
+Android OAuth client must exist in the same Google Cloud project with package
+`com.asimbaghwan.bypassticket` and the debug keystore SHA-1 below.
+
 ```bash
 npm run build:css        # rebuild compiled CSS after style/class changes
 npm run android:sync     # copies www/ into android/app/src/main/assets/public
