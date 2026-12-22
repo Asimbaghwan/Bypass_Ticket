@@ -1,8 +1,24 @@
 {
+  "name": "bypass-ticket",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bypass Document Studio — annotate PDFs and images and export them as A4 PDFs (web + Capacitor Android).",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "dev": "node scripts/serve.mjs",
+    "build:css": "tailwindcss -i ./src/styles.css -o ./www/css/styles.css --minify",
+    "watch:css": "tailwindcss -i ./src/styles.css -o ./www/css/styles.css --watch",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android"
+  },
   "dependencies": {
     "@capacitor/android": "^6.2.3",
     "@capacitor/cli": "^6.2.3",
     "@capacitor/core": "^6.2.3",
     "@codetrix-studio/capacitor-google-auth": "^3.4.0-rc.4"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
   }
 }

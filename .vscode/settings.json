@@ -1,0 +1,28 @@
+{
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.formatOnSave": false,
+  "search.exclude": {
+    "node_modules": true,
+    "package-lock.json": true,
+    "android/.gradle": true,
+    "android/app/build": true,
+    "android/app/src/main/assets/public": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/android/.gradle/**": true,
+    "**/android/app/build/**": true
+  },
+  "tailwindCSS.experimental.configFile": "tailwind.config.js",
+  "tailwindCSS.includeLanguages": {
+    "javascript": "javascript"
+  },
+  "liveServer.settings.root": "/www",
+  "liveServer.settings.port": 5174,
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "package.json": "package-lock.json, tailwind.config.js, capacitor.config.json, .gitignore, README.md",
+    "index.html": "favicon.svg"
+  }
+}

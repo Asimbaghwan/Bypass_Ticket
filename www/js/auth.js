@@ -1,0 +1,240 @@
+import {
+  GOOGLE_WEB_CLIENT_ID,
+  PROFILE_KEY,
+  capacitor,
+  isAndroidApp,
+  isNativeApp,
+  isPlaceholderClientId,
+} from './config.js';
+import { els } from './dom.js';
+import { state } from './state.js';
+
+/** Decode the payload of a Google ID token (JWT) without external libraries. */
+function decodeJwtPayload(token) {
+  const parts = String(token).split('.');
+  if (parts.length < 2) throw new Error('Malformed ID token.');
+  const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function saveProfile(profile) {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  } catch (error) {
+    console.warn('Unable to persist the signed-in profile.', error);
+  }
+}
+
+function clearSavedProfile() {
+  try {
+    localStorage.removeItem(PROFILE_KEY);
+  } catch (error) {
+    console.warn('Unable to clear the saved profile.', error);
+  }
+}
+
+export function showEditor(profile) {
+  els.userAvatar.replaceChildren();
+  if (profile && profile.picture) {
+    const image = document.createElement('img');
+    image.src = profile.picture;
+    image.alt = '';
+    image.className = 'h-full w-full object-cover';
+    els.userAvatar.appendChild(image);
+  } else {
+    els.userAvatar.textContent =
+      profile && profile.name ? profile.name.trim().charAt(0).toUpperCase() : 'B';
+  }
+
+  els.loginScreen.classList.add('hidden');
+  els.editorScreen.classList.remove('hidden');
+  requestAnimationFrame(() => els.editorScreen.classList.remove('opacity-0'));
+  document.title = 'Untitled document — Bypass Studio';
+}
+
+export function restoreSession() {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (!raw) return;
+    const profile = JSON.parse(raw);
+    if (profile && (profile.name || profile.email || profile.picture)) {
+      showEditor(profile);
+    }
+  } catch (error) {
+    console.warn('Unable to restore the saved session.', error);
+  }
+}
+
+function handleCredentialResponse(response) {
+  if (!response || !response.credential) {
+    els.authMessage.textContent = 'Google sign-in did not return a credential. Please try again.';
+    return;
+  }
+
+  // The JWT is decoded only to display a profile in this frontend demo.
+  // Production apps must send it to a backend and verify it there before granting access.
+  try {
+    const payload = decodeJwtPayload(response.credential);
+    const profile = {
+      name: payload.name || '',
+      email: payload.email || '',
+      picture: payload.picture || '',
+    };
+    saveProfile(profile);
+    showEditor(profile);
+  } catch (error) {
+    console.error('Unable to read the Google profile from the returned credential.', error);
+    els.authMessage.textContent = 'Could not read the Google profile. Please try again.';
+  }
+}
+
+function initializeGoogleSignIn() {
+  if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+    els.authMessage.textContent =
+      'Google sign-in could not load. Check your connection or use demo mode.';
+    return;
+  }
+
+  if (isPlaceholderClientId(GOOGLE_WEB_CLIENT_ID)) {
+    els.authMessage.textContent =
+      'Add your Google Web client ID in js/config.js to enable Google sign-in.';
+    return;
+  }
+
+  window.google.accounts.id.initialize({
+    client_id: GOOGLE_WEB_CLIENT_ID,
+    callback: handleCredentialResponse,
+    auto_select: false,
+    context: 'signin',
+  });
+  window.google.accounts.id.renderButton(els.buttonDiv, {
+    type: 'standard',
+    theme: 'filled_black',
+    size: 'large',
+    shape: 'pill',
+    text: 'continue_with',
+    width: 300,
+  });
+}
+
+function configureNativeGoogleSignIn() {
+  if (!isAndroidApp) {
+    els.authMessage.textContent = 'Native Google sign-in is currently configured for Android only.';
+    return;
+  }
+
+  if (isPlaceholderClientId(GOOGLE_WEB_CLIENT_ID)) {
+    els.authMessage.textContent =
+      'Add your Google Web client ID in js/config.js to enable native sign-in.';
+    return;
+  }
+
+  if (!capacitor || typeof capacitor.registerPlugin !== 'function') {
+    els.authMessage.textContent = 'The Capacitor Google sign-in plugin is unavailable.';
+    return;
+  }
+
+  state.nativeGoogleAuth = capacitor.registerPlugin('GoogleAuth');
+  const nativeGoogleButton = els.nativeGoogleButton;
+  nativeGoogleButton.hidden = false;
+  nativeGoogleButton.disabled = true;
+
+  nativeGoogleButton.addEventListener('click', async () => {
+    els.authMessage.textContent = '';
+    nativeGoogleButton.disabled = true;
+    try {
+      const user = await state.nativeGoogleAuth.signIn();
+      const idToken =
+        (user && user.authentication && user.authentication.idToken) || (user && user.idToken);
+      if (!idToken) {
+        throw new Error('The native Google sign-in response did not contain an ID token.');
+      }
+      handleCredentialResponse({ credential: idToken });
+    } catch (error) {
+      console.error('Native Google sign-in failed.', error);
+      els.authMessage.textContent = 'Google sign-in failed or was canceled. Please try again.';
+    } finally {
+      nativeGoogleButton.disabled = false;
+    }
+  });
+
+  // @codetrix-studio/capacitor-google-auth expects the Web (server) client ID here.
+  // Create a matching Android OAuth client (package name + SHA-1) in Google Cloud Console.
+  state.nativeGoogleAuth
+    .initialize({
+      clientId: GOOGLE_WEB_CLIENT_ID,
+      scopes: ['profile', 'email'],
+    })
+    .then(() => {
+      nativeGoogleButton.disabled = false;
+    })
+    .catch((error) => {
+      console.error('Unable to initialize native Google sign-in.', error);
+      nativeGoogleButton.hidden = true;
+      els.authMessage.textContent =
+        'Native Google sign-in could not be initialized. Check the Android OAuth configuration.';
+    });
+}
+
+export function configureGoogleSignIn() {
+  if (els.googleOrigin) els.googleOrigin.textContent = window.location.origin;
+  if (els.googleConsoleLink && !isPlaceholderClientId(GOOGLE_WEB_CLIENT_ID)) {
+    const projectNumber = GOOGLE_WEB_CLIENT_ID.split('-')[0];
+    els.googleConsoleLink.href =
+      'https://console.cloud.google.com/apis/credentials/oauthclient/' +
+      encodeURIComponent(GOOGLE_WEB_CLIENT_ID) +
+      '?project=' +
+      encodeURIComponent(projectNumber);
+  }
+
+  if (isNativeApp) {
+    if (els.googleSetupHelp) els.googleSetupHelp.classList.add('hidden');
+    configureNativeGoogleSignIn();
+    return;
+  }
+
+  if (isPlaceholderClientId(GOOGLE_WEB_CLIENT_ID)) {
+    els.authMessage.textContent =
+      'Add your Google Web client ID in js/config.js to enable Google sign-in.';
+    return;
+  }
+
+  if (window.google && window.google.accounts && window.google.accounts.id) {
+    initializeGoogleSignIn();
+    return;
+  }
+
+  const googleIdentityScript = document.createElement('script');
+  googleIdentityScript.src = 'https://accounts.google.com/gsi/client';
+  googleIdentityScript.async = true;
+  googleIdentityScript.defer = true;
+  googleIdentityScript.onload = initializeGoogleSignIn;
+  googleIdentityScript.onerror = () => {
+    els.authMessage.textContent =
+      'Google sign-in could not load. Check your connection or use demo mode.';
+  };
+  document.head.appendChild(googleIdentityScript);
+}
+
+export async function signOut() {
+  if (window.google && window.google.accounts && window.google.accounts.id) {
+    window.google.accounts.id.disableAutoSelect();
+  }
+  if (state.nativeGoogleAuth && typeof state.nativeGoogleAuth.signOut === 'function') {
+    try {
+      await state.nativeGoogleAuth.signOut();
+    } catch (error) {
+      console.warn('Native Google sign-out failed.', error);
+    }
+  }
+  clearSavedProfile();
+  els.editorScreen.classList.add('opacity-0');
+  window.setTimeout(() => {
+    els.editorScreen.classList.add('hidden');
+    els.loginScreen.classList.remove('hidden');
+    document.title = 'Bypass — Document Studio';
+  }, 250);
+}

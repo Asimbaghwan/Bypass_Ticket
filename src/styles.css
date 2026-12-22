@@ -1,0 +1,262 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* --------------------------------------------------------------------------
+   Bypass Document Studio — custom styles
+   Tailwind utilities are generated from the HTML and JS files in www/ into
+   www/css/styles.css. Run `npm run build:css` after adding new Tailwind classes.
+   -------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: dark;
+  --accent: #8c7bff;
+  --accent-strong: #7058f5;
+  --ink: #080b14;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, select, input { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+
+.brand-font { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
+
+.landing {
+  background:
+    radial-gradient(ellipse at 50% 43%, rgba(86, 66, 202, .18), transparent 34%),
+    radial-gradient(ellipse at 5% 10%, rgba(46, 65, 117, .15), transparent 29%),
+    #080b14;
+}
+
+.landing-grid {
+  background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: linear-gradient(to bottom, black, transparent 82%);
+}
+
+.brand-mark {
+  background: linear-gradient(145deg, #b8aaff 2%, #7964ff 48%, #4f3bd0 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 7px 22px rgba(110, 82, 255, .28);
+}
+
+.login-card {
+  background: linear-gradient(145deg, rgba(21, 25, 42, .94), rgba(13, 16, 29, .96));
+  box-shadow: 0 28px 100px rgba(0,0,0,.42), 0 0 0 1px rgba(255,255,255,.07);
+}
+
+.interactive {
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease, opacity .2s ease;
+}
+
+.interactive:hover { transform: translateY(-2px); }
+.interactive:active { transform: translateY(0) scale(.98); }
+
+.workspace {
+  color-scheme: light;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(99, 102, 241, .14), transparent 40%),
+    #f1f3f8;
+}
+
+.studio-toolbar {
+  background: rgba(255,255,255,.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 36px rgba(24, 34, 60, .11), 0 1px 3px rgba(24, 34, 60, .07);
+}
+
+.toolbar-button {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  color: #475569;
+  transition: color .16s ease, background .16s ease, transform .16s ease;
+}
+
+.toolbar-button:hover { color: #5542d2; background: #efedff; }
+.toolbar-button:active { transform: scale(.94); }
+.toolbar-button[aria-pressed="true"] { color: #5542d2; background: #efedff; }
+
+.toolbar-select {
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0 8px;
+  color: #475569;
+  font-size: 13px;
+  outline: none;
+}
+
+.toolbar-select:hover, .toolbar-select:focus { background: #f1f0ff; color: #5542d2; }
+
+.upload-zone {
+  background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(248,249,255,.96));
+  transition: border-color .2s ease, background .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+
+.upload-zone.is-dragging {
+  border-color: #7665ed;
+  background: #f1efff;
+  transform: scale(1.01);
+  box-shadow: 0 18px 45px rgba(86, 71, 194, .13);
+}
+
+.a4-export-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 794px;
+  margin: 0 auto;
+  background: transparent;
+}
+
+.document-pages {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+}
+
+.pdf-page-wrapper {
+  position: relative;
+  width: 794px;
+  max-width: 100%;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 26px 72px rgba(30, 41, 59, .17), 0 5px 16px rgba(30, 41, 59, .08);
+  touch-action: manipulation;
+}
+
+.pdf-page-wrapper > img, .pdf-page-wrapper > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.pdf-page-wrapper .annotation-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.document-pages.exporting {
+  gap: 0;
+}
+
+.document-pages.exporting .pdf-page-wrapper {
+  margin: 0;
+  box-shadow: none;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media (max-width: 794px) {
+  .a4-export-page { width: 100%; }
+}
+
+.a4-export-page.exporting { width: 794px; }
+
+.annotation {
+  position: absolute;
+  max-width: 85%;
+}
+
+.annotation-text {
+  display: inline-block;
+  width: max-content;
+  max-width: 100%;
+  min-width: 46px;
+  min-height: 27px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  color: #172033;
+  font: 16px/1 'DM Sans', sans-serif;
+  white-space: pre;
+  overflow-wrap: anywhere;
+  outline: none;
+  cursor: text;
+  touch-action: manipulation;
+}
+
+.annotation-text:empty::before {
+  content: attr(data-placeholder);
+  color: #64748b;
+  pointer-events: none;
+}
+
+.annotation:focus-within { z-index: 4; }
+
+.annotation-controls {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  z-index: 3;
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.annotation:hover .annotation-controls,
+.annotation:focus-within .annotation-controls { display: flex; }
+
+.annotation-control {
+  display: inline-flex;
+  width: 19px;
+  height: 19px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid white;
+  border-radius: 999px;
+  background: #5b4bd8;
+  color: white;
+  font: 700 12px/1 sans-serif;
+  cursor: pointer;
+  box-shadow: 0 1px 5px rgba(15, 23, 42, .25);
+}
+
+.annotation-drag { cursor: grab; }
+.annotation-drag:active { cursor: grabbing; }
+
+#pdf-canvas-container.exporting .annotation-controls { display: none; }
+#pdf-canvas-container.exporting .annotation-text {
+  border: 0;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+#pdf-canvas-container.exporting .annotation-text:empty::before { content: none; }
+
+.page-scroll { scrollbar-color: #c4cbd7 transparent; scrollbar-width: thin; }
+.page-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+.page-scroll::-webkit-scrollbar-thumb { border-radius: 8px; background: #c4cbd7; }
+
+@media (max-width: 540px) {
+  .toolbar-button { width: 32px; height: 34px; }
+  .toolbar-select { max-width: 96px; padding: 0 4px; font-size: 12px; }
+}
+
+@media print {
+  body { background: white !important; }
+  .a4-export-page { width: 210mm !important; }
+}
