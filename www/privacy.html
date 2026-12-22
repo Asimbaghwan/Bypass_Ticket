@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080b14">
+  <title>Privacy Policy — Bypass Document Studio</title>
+  <meta name="description" content="Privacy Policy for Bypass Document Studio: documents are processed in your browser and Google sign-in shares only basic profile details.">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body class="min-h-screen">
+  <main class="landing relative min-h-screen overflow-hidden px-5 py-10 text-white sm:py-14">
+    <div class="landing-grid pointer-events-none absolute inset-0"></div>
+    <div class="relative z-10 mx-auto w-full max-w-3xl">
+      <header class="mb-8 flex items-center justify-between gap-4">
+        <a href="./" class="inline-flex items-center gap-3 text-white no-underline" aria-label="Bypass home">
+          <span class="brand-mark flex h-9 w-9 items-center justify-center rounded-[12px]">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5 7.25h8.1a3.25 3.25 0 1 1 0 6.5H5m14 3H10.9a3.25 3.25 0 1 1 0-6.5H19" stroke="white" stroke-width="2.1" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-font text-[22px] font-extrabold tracking-[-.07em]">bypass<span class="text-violet-300">.</span></span>
+        </a>
+        <a href="./" class="text-xs font-medium text-slate-400 underline decoration-slate-600 underline-offset-4 hover:text-slate-200">← Back to app</a>
+      </header>
+
+      <article class="login-card rounded-[26px] border border-white/[.09] px-6 py-8 sm:px-10 sm:py-10">
+        <p class="text-[11px] font-semibold uppercase tracking-[.14em] text-violet-300">Legal</p>
+        <h1 class="brand-font mt-2 text-3xl font-bold tracking-[-.04em] sm:text-4xl">Privacy Policy</h1>
+        <p class="mt-2 text-xs text-slate-500">Effective date: December 22, 2026</p>
+
+        <div class="mt-8 space-y-7 text-sm leading-7 text-slate-300">
+          <section>
+            <h2 class="brand-font text-lg font-bold text-white">Overview</h2>
+            <p class="mt-2">
+              Bypass Document Studio ("Bypass Document Studio", "Bypass Ticket", "the app", "we", "us") is a
+              browser-based document annotation tool available at
+              <a class="text-violet-200 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-100" href="https://asimbaghwan.github.io/Bypass_Ticket/">https://asimbaghwan.github.io/Bypass_Ticket/</a>
+              and as an Android app. This policy explains what information the app handles and how.
+            </p>
+            <p class="mt-2">
+              In short: your documents never leave your device. We do not run a backend server that receives
+              your files, annotations, or Google profile. The only account information used is the basic
+              Google profile needed to show that you are signed in.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="brand-font text-lg font-bold text-white">1. Information we receive</h2>
+            <h3 class="mt-4 font-semibold text-slate-100">Google account information</h3>
+            <p class="mt-2">
+              When you choose <strong class="text-slate-100">Continue with Google</strong>, Google Identity
+              Services (web) or Google Sign-In (Android) returns an ID token containing your basic profile:
+              name, email address, and profile picture URL. We use this information only to:
+            </p>
+            <ul class="mt-2 list-disc space-y-1 pl-5 marker:text-violet-300">
+              <li>sign you in and show your name/avatar in the app;</li>
+              <li>keep you signed in on this device until you sign out.</li>
+            </ul>
+            <p class="mt-2">
+              This profile is stored locally in your browser or app storage (<code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">localStorage</code>,
+              key <code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">bypass-profile-v1</code>)
+              and is removed when you sign out. It is not transmitted to us because the app has no backend server.
+              The app requests only basic sign-in scopes (<code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">openid</code>,
+              <code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">email</code>,
+              <code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">profile</code>). It does not request access to Gmail, Google Drive, Contacts, Calendar, or any other Google data.
+            </p>
+
+            <h3 class="mt-5 font-semibold text-slate-100">Documents, annotations, and exported files</h3>
+            <p class="mt-2">
+              Files you upload (PDF, PNG, or JPG), the annotations you add, and the PDFs you export are processed
+              entirely on your device using JavaScript running in your browser. Your files are never uploaded to
+              us or to any server operated by us. OCR runs locally in your browser using Tesseract.js; PDF
+              rendering uses pdf.js; PDF export uses html2pdf.js. Document content is not saved by the app
+              after you sign out, navigate away, or close the tab.
+            </p>
+
+            <h3 class="mt-5 font-semibold text-slate-100">Technical and hosting information</h3>
+            <p class="mt-2">
+              The app is served as a static website via GitHub Pages. GitHub may process standard technical
+              information such as IP addresses, browser type, and request timestamps in accordance with
+              <a class="text-violet-200 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-100" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub's Privacy Statement</a>.
+              The app also loads open-source libraries and fonts from third-party content delivery networks
+              (Google Fonts, cdnjs, jsDelivr, and Google Identity Services from accounts.google.com). Those
+              providers receive standard web request data (such as IP address and user agent) when their
+              resources are loaded, subject to their own privacy policies.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="brand-font text-lg font-bold text-white">2. How Google user data is used</h2>
+            <p class="mt-2">
+              Information received from Google is used solely to authenticate you and display your basic
+              profile inside the app. We do not sell it, do not use it for advertising, and do not share it
+              with third parties. Our use and transfer of information received from Google APIs adheres to the
+              <a class="text-violet-200 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-100" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
+              including its Limited Use requirements.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="brand-font text-lg font-bold text-white">3. Storage and retention</h2>
+            <p class="mt-2">
+              The signed-in profile is kept only in your own browser/app storage until you sign out or clear
+              site data. Uploaded documents and annotations exist only in memory while the page is open. We do
+              not retain copies on any server.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="brand-font text-lg font-bold text-white">4. Your choices</h2>
+            <ul class="mt-2 list-disc space-y-1 pl-5 marker:text-violet-300">
+              <li>Sign out at any time to clear your saved profile from the device.</li>
+              <li>Clear your browser's site data to remove the locally stored profile and any cached files.</li>
+              <li>Revoke the app's access to your Google account from your Google Account security settings.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 class="brand-font text-lg font-bold text-white">5. Children's privacy</h2>
+            <p class="mt-2">
+              The app is not directed to children under 13, and we do not knowingly collect personal
+              information from children.
+            </p>
+          </section>
+
+          <section>
+            <h2 class="brand-font text-lg font-bold text-white">6. Changes and contact</h2>
+            <p class="mt-2">
+              We may update this policy from time to time. Changes will be posted on this page with an updated
+              effective date. If you have any questions about this policy, contact the owner at
+              <a class="text-violet-200 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-100" href="mailto:asimbaghwan2804@gmail.com">asimbaghwan2804@gmail.com</a>.
+            </p>
+          </section>
+        </div>
+      </article>
+
+      <footer class="mt-7 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-600">
+        <a href="./" class="text-slate-500 underline decoration-slate-700 underline-offset-2 hover:text-slate-300">Home</a>
+        <span aria-hidden="true">·</span>
+        <a href="./privacy.html" class="text-slate-500 underline decoration-slate-700 underline-offset-2 hover:text-slate-300">Privacy Policy</a>
+        <span aria-hidden="true">·</span>
+        <a href="./terms.html" class="text-slate-500 underline decoration-slate-700 underline-offset-2 hover:text-slate-300">Terms of Service</a>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

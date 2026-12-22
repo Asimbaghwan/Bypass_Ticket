@@ -1,138 +1,287 @@
 # Bypass Ticket — Bypass Document Studio
 
-A client-side document annotation app: upload a **PDF, PNG, or JPG**, click anywhere on the page to add editable text annotations (which snap to detected words, matching the original font size and colour), and export the result as an **A4 PDF**. It runs in the browser and is also packaged as an **Android app with Capacitor 6**.
+**Annotate PDFs and images in your browser — with smart word-matched text — and export a clean A4 PDF.**
+
+🔗 **Live website:** **https://asimbaghwan.github.io/Bypass_Ticket/**
+📦 **Repository:** https://github.com/Asimbaghwan/Bypass_Ticket
+👤 **Author:** [Md Asim Baghwan](https://github.com/Asimbaghwan)
+
+[![Live site](https://img.shields.io/badge/live-asimbaghwan.github.io%2FBypass__Ticket-6d5dfc?style=for-the-badge&logo=githubpages&logoColor=white)](https://asimbaghwan.github.io/Bypass_Ticket/)
+[![Web](https://img.shields.io/badge/web-HTML%20%2B%20CSS%20%2B%20JavaScript-f7df1e?style=for-the-badge&logo=javascript&logoColor=black)](https://asimbaghwan.github.io/Bypass_Ticket/)
+[![Android](https://img.shields.io/badge/android-Capacitor%206-3ddc84?style=for-the-badge&logo=android&logoColor=white)](#android-app)
+
+---
+
+## About this project
+
+**Bypass Ticket — Bypass Document Studio** is a client-side document annotation app built with plain
+HTML, CSS, JavaScript and Tailwind CSS, packaged as an Android app with Capacitor 6.
+
+Upload a **PDF, PNG, or JPG**, click anywhere on a page to add an editable text annotation, and the app
+automatically snaps it to the word under your cursor — matching the original font size and colour. On
+PDFs it uses the embedded text layout; on images it runs **Tesseract.js OCR** on the clicked region. When
+you're done, export the annotated document as an **A4 PDF**. Everything happens inside your browser — your
+files never leave your device.
+
+Access requires **Sign in with Google** (web via Google Identity Services, Android via the Capacitor
+Google Auth plugin). After the OAuth app is published to production, any Google account can sign in.
+
+---
+
+## Why Bypass Ticket? (Advantages)
+
+- **🔐 Privacy-first by design** — No backend server. Uploaded documents, annotations, OCR, and PDF export
+  all run locally in the browser; files are never uploaded anywhere and disappear when you sign out or close the tab.
+- **🎯 Smart annotations** — Click a word and the annotation automatically matches the detected word's
+  position, font size, font family, and sampled text colour, so edits blend into the original document.
+- **📄 Works with PDFs and images** — Multi-page PDFs are rendered with pdf.js; PNG/JPG images use OCR
+  (Tesseract.js) to detect words in the clicked region.
+- **✍️ Complete annotation toolbar** — Change font (Arial, DM Sans, Georgia, Times New Roman, Courier New),
+  font size, colour, bold, drag to reposition, or delete annotations.
+- **📤 One-click A4 PDF export** — Exports all pages and annotations as a clean, print-ready A4 PDF
+  (html2pdf.js / jsPDF), visually separated from the original content.
+- **⚡ Zero-install web app** — Static site hosted free on GitHub Pages; open the link and sign in with Google.
+- **📱 Android app included** — The same codebase is packaged as a native Android app with Capacitor 6 and
+  native Google Sign-In (debug APK builds via Gradle).
+- **🧩 Clean, modular codebase** — Small ES modules with clear responsibilities (`auth`, `document`,
+  `annotations`, `export`, …), compiled Tailwind CSS (no CDN warning), a zero-dependency Node dev server,
+  and ready-to-use VS Code tasks and launch configs.
+- **🔄 Session restore** — Your signed-in profile is remembered locally (`localStorage`) and restored on
+  reload; signing out clears the profile, loaded document, annotations, and OCR worker.
+
+---
+
+## How it works
+
+1. **Sign in** — Google Identity Services (web) returns a Google ID token (JWT). The app decodes the basic
+   profile (name, email, picture) for display and stores it in `localStorage` under `bypass-profile-v1`.
+   On Android, the Capacitor Google Auth plugin performs native sign-in and returns the same ID token.
+2. **Upload** — Pick a PDF or image. PDFs are rendered page-by-page with **pdf.js** (text layout is kept for
+   word matching); images are displayed directly.
+3. **Annotate** — Clicking the document places an editable annotation:
+   - **PDF:** the embedded text layout is queried to find the nearest word; its bounding box, font size,
+     and font family are copied.
+   - **Image:** the clicked region is cropped and upscaled, then **Tesseract.js OCR** recognises words;
+     the closest word is snapped to and its metrics are estimated from the glyph bounding box.
+   - The original text colour is sampled from the source and applied to the annotation.
+4. **Edit** — Use the toolbar to change font, size, colour, bold, drag to move, or delete. Changing the
+   font size clears any fixed word-matched dimensions so large text is not clipped.
+5. **Export** — The annotated pages are captured and exported as an A4 PDF with **html2pdf.js / jsPDF**.
+6. **Sign out** — Clears the saved profile, resets the workspace, removes annotations, and stops the OCR worker.
+
+### Architecture
+
+```
+www/ (static site served by GitHub Pages / Node dev server / Capacitor)
+ ├─ index.html          login + workspace markup
+ ├─ privacy.html        Privacy Policy (required for OAuth production)
+ ├─ terms.html          Terms of Service (required for OAuth production)
+ ├─ css/styles.css      compiled Tailwind + custom CSS
+ └─ js/
+    ├─ main.js          app entry point, session + sign-out wiring
+    ├─ config.js        Google Web client ID + constants + native detection
+    ├─ dom.js           cached DOM element references
+    ├─ state.js         shared mutable state + PDF text layouts
+    ├─ auth.js          Google sign-in (web + native), JWT decode, session restore
+    ├─ document.js      upload, PDF/image rendering, OCR worker lifecycle
+    ├─ annotations.js   click-to-annotate, OCR/PDF word matching, toolbar actions
+    └─ export.js        A4 PDF export
+```
+
+---
 
 ## Features
 
-- Google Sign-In (web via Google Identity Services, Android via `@codetrix-studio/capacitor-google-auth`) plus a local **Demo** mode
-- Upload PDFs (all pages rendered with pdf.js) or PNG/JPG images
-- Click-to-annotate with automatic word detection:
-  - PDFs use the embedded text layout
-  - Images use Tesseract.js OCR on the clicked region
-- Annotation toolbar: font, size, colour, bold, delete, drag-to-move
-- Export an A4 PDF with html2pdf.js / jsPDF
-- Session is remembered locally (`localStorage`) and cleared on sign-out
+- Google Sign-In on web and Android (no demo mode — sign-in with Google is required)
+- PDF (multi-page), PNG and JPG support
+- Click-to-annotate with automatic word detection and font/colour matching
+- Tesseract.js OCR for images; native PDF text layout for PDFs
+- Annotation styling: font family, font size, colour, bold, delete, drag-to-move
+- Session persistence via `localStorage`; complete reset on sign-out
+- A4 PDF export with all pages and annotations
+- Responsive dark landing page + light studio workspace
+- Privacy Policy and Terms of Service pages
+- Static hosting on GitHub Pages with automatic deployment via GitHub Actions
+- Android app built with Capacitor 6
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| UI | HTML5, Tailwind CSS 3 (locally compiled), vanilla JavaScript ES modules |
+| PDF rendering | pdf.js 3.11 |
+| Image OCR | Tesseract.js 5 |
+| PDF export | html2pdf.js 0.10 / jsPDF |
+| Auth | Google Identity Services (web), `@codetrix-studio/capacitor-google-auth` (Android) |
+| Android | Capacitor 6, Gradle |
+| Dev tooling | Node.js static server (`scripts/serve.mjs`), Tailwind CLI, VS Code tasks/launch |
+| Hosting | GitHub Pages (GitHub Actions workflow) |
+
+---
 
 ## Project structure
 
 ```
 Bypass_Ticket/
-├── .vscode/                     # VS Code tasks, launch configs, settings, extensions
-├── android/                     # Capacitor Android project (generated)
-├── scripts/
-│   └── serve.mjs                # Zero-dependency static dev server (port 5173)
-├── src/
-│   └── styles.css               # Tailwind source + custom app styles
-├── www/                         # Web root (webDir for Capacitor)
-│   ├── css/styles.css           # Compiled Tailwind + custom CSS (generated)
-│   ├── js/
-│   │   ├── annotations.js       # Click-to-annotate, OCR/PDF word matching, toolbar
-│   │   ├── auth.js              # Google Sign-In (web + native), demo/session handling
-│   │   ├── config.js            # Google client ID and app constants
-│   │   ├── document.js          # Upload, PDF/image loading, OCR worker lifecycle
-│   │   ├── dom.js               # Cached DOM element references
-│   │   ├── export.js            # A4 PDF export
-│   │   ├── main.js              # App entry point
-│   │   └── state.js             # Shared state and PDF text layouts
+├── .github/workflows/deploy-pages.yml   # Deploy www/ to GitHub Pages on push to main
+├── .vscode/                             # Tasks, launch configs, settings, extensions
+├── android/                             # Capacitor Android project
+├── scripts/serve.mjs                    # Zero-dependency static dev server (port 5173)
+├── src/styles.css                       # Tailwind source + custom app styles
+├── www/                                 # Web root (deployed to GitHub Pages)
+│   ├── index.html                       # Login + workspace markup
+│   ├── privacy.html                     # Privacy Policy
+│   ├── terms.html                       # Terms of Service
 │   ├── favicon.svg
-│   └── index.html               # Markup only
+│   ├── css/styles.css                   # Compiled Tailwind + custom CSS
+│   └── js/                              # Modular application code (see Architecture)
 ├── capacitor.config.json
 ├── package.json
 ├── tailwind.config.js
 └── README.md
 ```
 
-## Requirements
+---
 
-- **Node.js 18+** (for the dev server and Tailwind build)
-- Internet connection at runtime — the page loads pdf.js, html2pdf.js, Tesseract.js, and Google Fonts from CDNs, and Google Sign-In talks to Google.
+## Quick start (local development)
 
-## Quick start (web)
+**Requirements:** Node.js 18+ and an internet connection (the app loads pdf.js, Tesseract.js,
+html2pdf.js, Google Fonts, and Google Sign-In from CDNs at runtime).
 
 ```bash
-cd "C:\Users\Asim\OneDrive\Documents\MY PROJECT\Bypass_Ticket"
-npm install          # only needed if node_modules is missing
+git clone https://github.com/Asimbaghwan/Bypass_Ticket.git
+cd Bypass_Ticket
+npm install
 npm start            # serves www at http://localhost:5173
 ```
 
 Open **http://localhost:5173/**. Use `npm start -- 5174` to run on another port.
 
-In VS Code:
+> If you add new Tailwind classes in `www/**/*.{html,js}`, run `npm run build:css` (or keep
+> `npm run watch:css` running). `www/css/styles.css` is pre-built and committed.
 
-- **Run and Debug → “Open app in Chrome”** (or Edge) starts the dev server automatically and opens `http://localhost:5173`.
+### VS Code
+
+The `.vscode/` folder is committed:
+
+- **Run and Debug → “Open app in Chrome”** (or **“Open app in Edge”**) starts the dev server and opens
+  `http://localhost:5173`.
 - **Terminal → Run Task**:
   - `Start dev server (localhost:5173)`
-  - `Tailwind CSS: watch` — rebuilds `www/css/styles.css` when HTML/JS/CSS changes
-  - `Tailwind CSS: build (minified)` — one-off production build
-  - `Capacitor: sync Android` — copies `www/` into the Android project
+  - `Tailwind CSS: watch`
+  - `Tailwind CSS: build (minified)`
+  - `Capacitor: sync Android`
 
-> If you add new Tailwind classes in `www/index.html` or `www/js/*.js`, run `npm run build:css` (or keep the watch task running). `www/css/styles.css` is pre-built and committed.
+---
 
-## Why “Sign in with Google” was not working
+## Google Sign-In setup
 
-Testing the web app showed this console error from Google:
+The web client ID is configured in `www/js/config.js`:
 
+```js
+export const GOOGLE_WEB_CLIENT_ID =
+  '1005085884078-7l3vpd6tdbgl7ceckph10dfcqgm9hufg.apps.googleusercontent.com';
 ```
-[GSI_LOGGER]: The given origin is not allowed for the given client ID.
-Failed to load resource: 403 (accounts.google.com/gsi/button...)
-```
 
-The initial `GOOGLE_WEB_CLIENT_ID` in `www/js/config.js` was actually an **Android-type** OAuth client (`Android client 1`, package `com.asimbaghwan.bypassticket`). Android clients only have package name + SHA-1 fields — they have no “Authorized JavaScript origins” section and cannot be used for web sign-in, which produced the `no registered origin` / 403 errors.
+It lives in Google Cloud project **1005085884078** (`Bypass Ticket`) as the **Web application** OAuth
+client **Bypass Ticket Web**.
 
-This was fixed by creating a proper **Web application** client (`Bypass Ticket Web`) in the same Google Cloud project (1005085884078) with `http://localhost:5173` registered as an **Authorized JavaScript origin**, and using its client ID in `www/js/config.js`:
+### Required Google Cloud configuration
 
-`1005085884078-7l3vpd6tdbgl7ceckph10dfcqgm9hufg.apps.googleusercontent.com`
+1. **Clients → Bypass Ticket Web** (type: Web application)
+   - **Authorized JavaScript origins** (no trailing slash, no path):
+     - `http://localhost:5173` (local development)
+     - `https://asimbaghwan.github.io` (GitHub Pages production site)
+     - optionally `http://127.0.0.1:5173` / other dev ports
+   - Click **Save**. Google can take **5 minutes to a few hours** to apply origin changes.
+2. **Branding** (required before an External app can be published)
+   - App name: `Bypass Ticket`
+   - User support email + Developer contact: `asimbaghwan2804@gmail.com`
+   - Application home page: `https://asimbaghwan.github.io/Bypass_Ticket/`
+   - Privacy Policy link: `https://asimbaghwan.github.io/Bypass_Ticket/privacy.html`
+   - Terms of Service link: `https://asimbaghwan.github.io/Bypass_Ticket/terms.html`
+   - Authorized domain: `asimbaghwan.github.io` (add this **before** the links above)
+   - Leave **App logo** empty (uploading a logo triggers the verification process).
+3. **Audience**
+   - User type: **External**
+   - While status is **Testing**, only listed **Test users** can sign in.
+   - Click **Publish app** → confirm to move to **In production** — then **any Google account** can sign in.
+   - New users may see *“Google hasn't verified this app”* → **Advanced → Go to Bypass Ticket (unsafe) → Continue**.
+     The app uses only basic scopes (`openid`, `email`, `profile`), so Google verification is not required for sign-in.
+4. **Android native sign-in**
+   - Keep the **Android**-type OAuth client (`Android client 1`) in the same project with package name
+     `com.asimbaghwan.bypassticket` and the SHA-1 of the signing key.
+   - Native sign-in uses the **Web client ID** as the server/audience client ID.
 
-Keep the Android client too — the native Android plugin identifies the app via that client's package name and SHA-1, while using the Web client ID as the server/audience ID.
+> **Troubleshooting:** If the login page shows `[GSI_LOGGER]: The given origin is not allowed for the given
+> client ID`, add the page's exact origin shown in the **“Google sign-in not working?”** panel to the Web
+> client's Authorized JavaScript origins and save. If Google reports **“Domain not found”** for
+> `asimbaghwan.github.io` while saving Branding, verify the URL prefix
+> `https://asimbaghwan.github.io/Bypass_Ticket/` in Google Search Console (HTML-file or HTML-tag method)
+> and try again.
 
-If you ever need to repeat or verify the setup in Google Cloud Console:
+---
 
-1. Open the OAuth client directly (sign in with the Google account that owns the project):
-   [Edit OAuth client `Bypass Ticket Web`](https://console.cloud.google.com/apis/credentials/oauthclient/1005085884078-7l3vpd6tdbgl7ceckph10dfcqgm9hufg.apps.googleusercontent.com?project=1005085884078)
-   — or go to **Google Auth Platform → Clients** (older UI: **APIs & Services → Credentials**) and open the **Web application** OAuth 2.0 Client ID that matches `www/js/config.js`:
+## Deployment (GitHub Pages)
 
-   `1005085884078-7l3vpd6tdbgl7ceckph10dfcqgm9hufg.apps.googleusercontent.com`
+The live site is deployed automatically from the `main` branch by
+`.github/workflows/deploy-pages.yml`:
 
-   Note: the **Android**-type client (`Android client 1`, `1005085884078-5hg7jrfei8t4n3m0pc3245enffp1k1fu…`) only has package name and SHA-1 fields — it has no "Authorized JavaScript origins" section and must not be used as `GOOGLE_WEB_CLIENT_ID`.
-2. Under **Authorized JavaScript origins**, add (no trailing slash, no path):
-   - `http://localhost:5173`
-   - `http://127.0.0.1:5173` (optional, if you use that address)
-   - any other port you run the dev server on, e.g. `http://localhost:5174`
-3. Click **Save**. Google notes that changes can take **5 minutes to a few hours** to take effect.
-4. In **Google Auth Platform → Audience** (older UI: **APIs & Services → OAuth consent screen**), make sure the app is configured as **External** and add your Google account(s) under **Test users** while the publishing status is *Testing*.
-5. Wait for the change to propagate, hard-refresh the app (`Ctrl+Shift+R`), then click **Continue with Google**.
+- Push to `main` → GitHub Actions uploads the `www/` folder as the Pages artifact and deploys it.
+- **Live URL:** https://asimbaghwan.github.io/Bypass_Ticket/
+- All asset paths in `www/` are relative (`./css/...`, `./js/...`), so the site works under the
+  `/Bypass_Ticket/` sub-path without configuration.
 
-The login screen also has a **“Google sign-in not working?”** help panel that shows the exact origin that must be authorized and links directly to the OAuth client edit page. The app shows clear messages when the client ID is missing or the GIS script fails to load. Until Google sign-in works, use **“Explore the studio” (Demo)**.
+---
 
-Other auth fixes in this refactor:
-
-- ID-token payload decoding now handles base64url padding and UTF-8 correctly.
-- Signed-in profiles are restored on reload, and `localStorage` is cleared on sign-out.
-- Sign-out also clears the loaded document and stops the OCR worker.
-- Native Android sign-in now uses the **Web client ID** as the server/audience client ID (what `GoogleSignIn.requestIdToken` and the plugin expect) instead of an unused Android placeholder. For Android you must still create an **Android OAuth 2.0 client** in the same Google Cloud project with package name `com.asimbaghwan.bypassticket` and the SHA-1 of the signing key you build with:
-
-  ```powershell
-  # Debug keystore fingerprint
-  keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
-  ```
-
-  Paste the SHA-1 into the Android client, then run `npm run android:sync` and rebuild the app.
-
-## Android build
+## Android app
 
 ```bash
-npm run build:css        # rebuild compiled CSS if you changed styles/classes
+npm run build:css        # rebuild compiled CSS after style/class changes
 npm run android:sync     # copies www/ into android/app/src/main/assets/public
 npm run android:open     # opens the project in Android Studio
-# or from the command line:
+# or build from the command line:
 cd android
-.\gradlew.bat assembleDebug
+./gradlew assembleDebug
 ```
 
-The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Building requires Android Studio / Android SDK with `ANDROID_HOME` or `android/local.properties` configured.
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Building requires an
+Android SDK with `ANDROID_HOME` or `android/local.properties` configured.
 
-## Notes
+Debug keystore SHA-1 (for the Android OAuth client):
 
-- Everything happens in the browser tab; uploaded files are never sent to a server.
-- Google ID tokens are decoded client-side only for display in this demo. A production app must verify the token on a backend before trusting it.
-- Annotation styling fixes: changing the font size of a word-matched annotation now clears the fixed word height/line-height so larger text is not clipped; font selection on existing annotations maps to the closest available option.
+```powershell
+keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
+```
+
+---
+
+## Privacy & security notes
+
+- Uploaded files and annotations are processed entirely in the browser and are never sent to a server.
+- The Google ID token is decoded client-side only to display the signed-in profile. This is fine for a
+  personal/UI-focused app, but a production app with sensitive server-side data must verify the Google ID
+  token on a backend before trusting it.
+- The signed-in profile (`name`, `email`, `picture`) is stored in `localStorage` (`bypass-profile-v1`) and
+  removed on sign-out.
+- The app loads open-source libraries and Google services from public CDNs; an internet connection is
+  required at runtime.
+- See [`www/privacy.html`](https://asimbaghwan.github.io/Bypass_Ticket/privacy.html) and
+  [`www/terms.html`](https://asimbaghwan.github.io/Bypass_Ticket/terms.html) for the full Privacy Policy and Terms of Service.
+
+---
+
+## Notes & limitations
+
+- OCR accuracy depends on the image quality and the clicked region; PDF word snapping depends on the
+  PDF containing selectable text.
+- The app is not intended for forging or altering official/legal documents; always review exported PDFs
+  before sharing.
+- Google sign-in requires the configured OAuth origins to have propagated; Demo mode has been removed, so
+  the app cannot be entered without a working Google sign-in.
+
+---
+
+© 2026 Md Asim Baghwan · Built with HTML, Tailwind CSS, JavaScript, and Capacitor.

@@ -5,7 +5,6 @@ export const els = {
   buttonDiv: document.getElementById('buttonDiv'),
   nativeGoogleButton: document.getElementById('nativeGoogleSignIn'),
   authMessage: document.getElementById('authMessage'),
-  demoLogin: document.getElementById('demoLogin'),
   googleSetupHelp: document.getElementById('googleSetupHelp'),
   googleOrigin: document.getElementById('googleOrigin'),
   googleConsoleLink: document.getElementById('googleConsoleLink'),

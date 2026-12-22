@@ -74,8 +74,8 @@ function handleCredentialResponse(response) {
     return;
   }
 
-  // The JWT is decoded only to display a profile in this frontend demo.
-  // Production apps must send it to a backend and verify it there before granting access.
+  // The JWT is decoded only to display a profile in this frontend app.
+  // Production apps that need real access control must verify the token on a backend.
   try {
     const payload = decodeJwtPayload(response.credential);
     const profile = {
@@ -94,7 +94,7 @@ function handleCredentialResponse(response) {
 function initializeGoogleSignIn() {
   if (!window.google || !window.google.accounts || !window.google.accounts.id) {
     els.authMessage.textContent =
-      'Google sign-in could not load. Check your connection or use demo mode.';
+      'Google sign-in could not load. Check your connection and reload the page.';
     return;
   }
 
@@ -214,7 +214,7 @@ export function configureGoogleSignIn() {
   googleIdentityScript.onload = initializeGoogleSignIn;
   googleIdentityScript.onerror = () => {
     els.authMessage.textContent =
-      'Google sign-in could not load. Check your connection or use demo mode.';
+      'Google sign-in could not load. Check your connection and reload the page.';
   };
   document.head.appendChild(googleIdentityScript);
 }

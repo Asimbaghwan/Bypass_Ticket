@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080b14">
   <title>Bypass — Document Studio</title>
-  <meta name="description" content="Create, format, and export polished documents with Bypass Document Studio.">
+  <meta name="description" content="Upload a PDF or image, add editable text annotations that snap to detected words, and export a clean A4 PDF — all in your browser.">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,8 +44,15 @@
           Bypass Document<br><span class="bg-gradient-to-r from-[#c7bdff] via-[#8e7dff] to-[#7cbbff] bg-clip-text text-transparent">Studio</span>
         </h1>
         <p class="mx-auto mt-4 max-w-[340px] text-center text-[15px] leading-7 text-slate-400">
-          Create, format, and export beautiful PDFs instantly. A focused space for your next big idea.
+          Upload a PDF or image, click anywhere to add editable text annotations that snap to detected words, and export a clean A4 PDF — all in your browser.
         </p>
+        <ul class="mx-auto mt-5 flex max-w-[360px] flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-slate-500" aria-label="Features">
+          <li>PDF &amp; image upload</li>
+          <li aria-hidden="true" class="text-slate-700">•</li>
+          <li>Smart word-matched annotations</li>
+          <li aria-hidden="true" class="text-slate-700">•</li>
+          <li>A4 PDF export</li>
+        </ul>
 
         <div class="my-8 flex items-center gap-4">
           <span class="h-px flex-1 bg-white/[.08]"></span>
@@ -66,33 +73,31 @@
           <div class="mt-2 rounded-lg border border-white/[.08] bg-white/[.04] p-3">
             <p>Google blocks sign-in unless this exact origin is listed in your OAuth client's <strong class="text-slate-200">Authorized JavaScript origins</strong>:</p>
             <code id="googleOrigin" class="mt-1.5 block rounded bg-black/30 px-2 py-1 font-mono text-[11px] text-violet-200">http://localhost:5173</code>
-            <p class="mt-2">Add it in Google Cloud Console under <strong class="text-slate-200">APIs &amp; Services → Credentials → OAuth 2.0 Client IDs → Web client</strong>, wait a few minutes, then reload. Or use <strong class="text-slate-200">Explore the studio</strong> below.</p>
+            <p class="mt-2">Open the <strong class="text-slate-200">Bypass Ticket Web</strong> client under <strong class="text-slate-200">Google Auth Platform → Clients</strong>, add the origin above, click <strong class="text-slate-200">Save</strong>, wait a few minutes, then reload this page.</p>
             <a id="googleConsoleLink" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex font-semibold text-violet-200 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-100">Open this OAuth client in Google Cloud ↗</a>
           </div>
         </details>
 
-        <div class="my-4 flex items-center gap-4">
-          <span class="h-px flex-1 bg-white/[.08]"></span>
-          <span class="text-xs text-slate-500">or</span>
-          <span class="h-px flex-1 bg-white/[.08]"></span>
-        </div>
-        <button id="demoLogin" type="button" class="interactive flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/[.12] bg-white/[.035] px-4 py-3.5 text-sm font-semibold text-slate-200 hover:border-violet-300/35 hover:bg-white/[.07] hover:shadow-glow">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 3.5 14.2 9l5.8 3-5.8 2.2L12 20l-2.2-5.8L4 12l5.8-3L12 3.5Z" stroke="#A99BFF" stroke-width="1.7" stroke-linejoin="round"/>
-          </svg>
-          Explore the studio
-          <span class="rounded-md bg-violet-300/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-200">Demo</span>
-        </button>
-        <p class="mt-5 text-center text-[11px] leading-5 text-slate-500">
-          By continuing, you agree to use this demo responsibly. Google sign-in is optional.
+        <p class="mt-6 text-center text-[11px] leading-5 text-slate-500">
+          Google sign-in is required to use Bypass Document Studio. By continuing, you agree to our
+          <a href="./terms.html" class="text-slate-400 underline decoration-slate-600 underline-offset-2 hover:text-slate-200">Terms of Service</a>
+          and
+          <a href="./privacy.html" class="text-slate-400 underline decoration-slate-600 underline-offset-2 hover:text-slate-200">Privacy Policy</a>.
         </p>
       </section>
 
-      <footer class="mt-7 flex items-center justify-center gap-2 text-xs text-slate-600">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M7 10V7a5 5 0 0 1 10 0v3m-11 0h12v10H6V10Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        A calm, private space for your words
+      <footer class="mt-7 flex flex-col items-center justify-center gap-2.5 text-xs text-slate-600">
+        <span class="flex items-center gap-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M7 10V7a5 5 0 0 1 10 0v3m-11 0h12v10H6V10Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          A calm, private space for your words
+        </span>
+        <span class="flex items-center gap-2.5">
+          <a href="./privacy.html" class="text-slate-500 underline decoration-slate-700 underline-offset-2 hover:text-slate-300">Privacy Policy</a>
+          <span aria-hidden="true">·</span>
+          <a href="./terms.html" class="text-slate-500 underline decoration-slate-700 underline-offset-2 hover:text-slate-300">Terms of Service</a>
+        </span>
       </footer>
     </div>
   </main>
