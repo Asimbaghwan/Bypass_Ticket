@@ -68,16 +68,6 @@
         </div>
         <p id="authMessage" class="mt-3 min-h-5 text-center text-xs text-rose-300" role="status" aria-live="polite"></p>
 
-        <details id="googleSetupHelp" class="mt-2 text-left text-[11px] leading-5 text-slate-400">
-          <summary class="cursor-pointer list-none text-center font-medium text-slate-400 hover:text-slate-300">Google sign-in not working?</summary>
-          <div class="mt-2 rounded-lg border border-white/[.08] bg-white/[.04] p-3">
-            <p>Google blocks sign-in unless this exact origin is listed in your OAuth client's <strong class="text-slate-200">Authorized JavaScript origins</strong>:</p>
-            <code id="googleOrigin" class="mt-1.5 block rounded bg-black/30 px-2 py-1 font-mono text-[11px] text-violet-200">http://localhost:5173</code>
-            <p class="mt-2">Open the <strong class="text-slate-200">Bypass Ticket Web</strong> client under <strong class="text-slate-200">Google Auth Platform → Clients</strong>, add the origin above, click <strong class="text-slate-200">Save</strong>, wait a few minutes, then reload this page.</p>
-            <a id="googleConsoleLink" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex font-semibold text-violet-200 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-100">Open this OAuth client in Google Cloud ↗</a>
-          </div>
-        </details>
-
         <p class="mt-6 text-center text-[11px] leading-5 text-slate-500">
           Google sign-in is required to use Bypass Document Studio. By continuing, you agree to our
           <a href="./terms.html" class="text-slate-400 underline decoration-slate-600 underline-offset-2 hover:text-slate-200">Terms of Service</a>

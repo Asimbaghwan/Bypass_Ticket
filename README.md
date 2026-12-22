@@ -215,9 +215,9 @@ client **Bypass Ticket Web**.
      `com.asimbaghwan.bypassticket` and the SHA-1 of the signing key.
    - Native sign-in uses the **Web client ID** as the server/audience client ID.
 
-> **Troubleshooting:** If the login page shows `[GSI_LOGGER]: The given origin is not allowed for the given
-> client ID`, add the page's exact origin shown in the **“Google sign-in not working?”** panel to the Web
-> client's Authorized JavaScript origins and save. If Google reports **“Domain not found”** for
+> **Troubleshooting:** If the browser console shows `[GSI_LOGGER]: The given origin is not allowed for the given
+> client ID`, add the page's exact origin (for example `https://asimbaghwan.github.io` or
+> `http://localhost:5173`) to the Web client's Authorized JavaScript origins and save. If Google reports **“Domain not found”** for
 > `asimbaghwan.github.io` while saving Branding, verify the URL prefix
 > `https://asimbaghwan.github.io/Bypass_Ticket/` in Google Search Console (HTML-file or HTML-tag method)
 > and try again.

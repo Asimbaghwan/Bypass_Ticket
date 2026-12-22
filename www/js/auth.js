@@ -180,18 +180,7 @@ function configureNativeGoogleSignIn() {
 }
 
 export function configureGoogleSignIn() {
-  if (els.googleOrigin) els.googleOrigin.textContent = window.location.origin;
-  if (els.googleConsoleLink && !isPlaceholderClientId(GOOGLE_WEB_CLIENT_ID)) {
-    const projectNumber = GOOGLE_WEB_CLIENT_ID.split('-')[0];
-    els.googleConsoleLink.href =
-      'https://console.cloud.google.com/apis/credentials/oauthclient/' +
-      encodeURIComponent(GOOGLE_WEB_CLIENT_ID) +
-      '?project=' +
-      encodeURIComponent(projectNumber);
-  }
-
   if (isNativeApp) {
-    if (els.googleSetupHelp) els.googleSetupHelp.classList.add('hidden');
     configureNativeGoogleSignIn();
     return;
   }
