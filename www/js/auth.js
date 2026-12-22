@@ -132,12 +132,19 @@ function configureNativeGoogleSignIn() {
     return;
   }
 
-  if (!capacitor || typeof capacitor.registerPlugin !== 'function') {
-    els.authMessage.textContent = 'The Capacitor Google sign-in plugin is unavailable.';
+  // This project loads @capacitor/core from the native bridge without a bundler,
+  // so window.Capacitor does not expose registerPlugin(). Call the registered
+  // native plugin directly through the bridge's nativePromise() API instead.
+  if (!capacitor || typeof capacitor.nativePromise !== 'function') {
+    els.authMessage.textContent = 'Native Google sign-in is not supported on this device.';
     return;
   }
 
-  state.nativeGoogleAuth = capacitor.registerPlugin('GoogleAuth');
+  state.nativeGoogleAuth = {
+    initialize: (options) => capacitor.nativePromise('GoogleAuth', 'initialize', options),
+    signIn: (options = {}) => capacitor.nativePromise('GoogleAuth', 'signIn', options),
+    signOut: (options = {}) => capacitor.nativePromise('GoogleAuth', 'signOut', options),
+  };
   const nativeGoogleButton = els.nativeGoogleButton;
   nativeGoogleButton.hidden = false;
   nativeGoogleButton.disabled = true;
@@ -163,10 +170,11 @@ function configureNativeGoogleSignIn() {
 
   // @codetrix-studio/capacitor-google-auth expects the Web (server) client ID here.
   // Create a matching Android OAuth client (package name + SHA-1) in Google Cloud Console.
+  // The Android plugin parses `scopes` as a comma-separated string (not an array).
   state.nativeGoogleAuth
     .initialize({
       clientId: GOOGLE_WEB_CLIENT_ID,
-      scopes: ['profile', 'email'],
+      scopes: 'profile,email',
     })
     .then(() => {
       nativeGoogleButton.disabled = false;
