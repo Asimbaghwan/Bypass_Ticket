@@ -6,6 +6,7 @@ export const state = {
   ocrWorkerPromise: null,
   ocrWorkerGeneration: 0,
   nativeGoogleAuth: null,
+  zoom: 1,
 };
 
 /** Per-page PDF text layout (used to snap annotations to existing PDF words). */

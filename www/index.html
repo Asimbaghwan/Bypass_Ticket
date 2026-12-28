@@ -183,14 +183,23 @@
       <div id="documentWorkspace" class="hidden">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
           <p id="fileName" class="truncate text-xs font-medium text-slate-500"></p>
-          <p class="text-[11px] font-semibold text-amber-700">Original file is unchanged · Edits are annotations</p>
-        </div>
-        <div class="page-scroll overflow-x-auto px-1 pb-6">
-          <div id="pdf-export-page" class="a4-export-page">
-            <div id="pdf-canvas-container" class="document-pages" aria-label="Uploaded document annotation canvas"></div>
+          <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+            <div class="zoom-controls" role="group" aria-label="Document zoom controls">
+              <button id="zoomOut" type="button" class="zoom-button" aria-label="Zoom out" title="Zoom out (Ctrl −)">−</button>
+              <button id="zoomPercent" type="button" class="zoom-label" aria-label="Reset zoom to fit" title="Reset zoom to fit (Ctrl 0)">100%</button>
+              <button id="zoomIn" type="button" class="zoom-button" aria-label="Zoom in" title="Zoom in (Ctrl +)">+</button>
+            </div>
+            <p class="text-[11px] font-semibold text-amber-700">Original file is unchanged · Edits are annotations</p>
           </div>
         </div>
-        <p id="documentHint" class="mt-1 text-center text-[11px] text-slate-400">A4 export · Annotations remain visibly distinct from the original</p>
+        <div id="pageScroll" class="page-scroll overflow-x-auto px-1 pb-6">
+          <div id="pageZoomViewport" class="page-zoom-viewport">
+            <div id="pdf-export-page" class="a4-export-page">
+              <div id="pdf-canvas-container" class="document-pages" aria-label="Uploaded document annotation canvas"></div>
+            </div>
+          </div>
+        </div>
+        <p id="documentHint" class="mt-1 text-center text-[11px] text-slate-400">Zoom with controls, pinch, or Ctrl + scroll · A4 export · Annotations remain visibly distinct from the original</p>
       </div>
     </div>
   </section>

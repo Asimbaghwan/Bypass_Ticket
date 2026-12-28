@@ -1,6 +1,7 @@
 import { PDF_PAGE_WIDTH } from './config.js';
 import { els } from './dom.js';
 import { pdfTextLayouts, state } from './state.js';
+import { refreshZoomLayout, resetZoom } from './zoom.js';
 
 let onDocumentCleared = null;
 
@@ -39,6 +40,7 @@ export function clearDocument() {
   els.annotationToolbar.classList.add('hidden');
   els.backToUpload.classList.add('hidden');
   els.documentWorkspace.classList.add('hidden');
+  resetZoom();
 }
 
 export function resetWorkspace() {
@@ -56,6 +58,7 @@ function showDocument(file) {
   els.exportPdf.disabled = false;
   els.fileName.textContent = file.name;
   setFileError('');
+  refreshZoomLayout();
 }
 
 function createPageWrapper(pageNumber, width, height, { isPdf = false } = {}) {

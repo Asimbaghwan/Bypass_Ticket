@@ -19,9 +19,10 @@ HTML, CSS, JavaScript and Tailwind CSS, packaged as an Android app with Capacito
 
 Upload a **PDF, PNG, or JPG**, click anywhere on a page to add an editable text annotation, and the app
 automatically snaps it to the word under your cursor — matching the original font size and colour. On
-PDFs it uses the embedded text layout; on images it runs **Tesseract.js OCR** on the clicked region. When
-you're done, export the annotated document as an **A4 PDF**. Everything happens inside your browser — your
-files never leave your device.
+PDFs it uses the embedded text layout; on images it runs **Tesseract.js OCR** on the clicked region. Zoom
+in and out with the toolbar, **pinch-to-zoom on touch** (anchored to the spot you touch), Ctrl + scroll,
+or keyboard shortcuts. When you're done, export the annotated document as an **A4 PDF**. Everything
+happens inside your browser — your files never leave your device.
 
 Access requires **Sign in with Google** (web via Google Identity Services, Android via the Capacitor
 Google Auth plugin). After the OAuth app is published to production, any Google account can sign in.
@@ -84,6 +85,7 @@ www/ (static site served by GitHub Pages / Node dev server / Capacitor)
     ├─ state.js         shared mutable state + PDF text layouts
     ├─ auth.js          Google sign-in (web + native), JWT decode, session restore
     ├─ document.js      upload, PDF/image rendering, OCR worker lifecycle
+    ├─ zoom.js          zoom layout, pinch/touch, wheel + keyboard zoom controls
     ├─ annotations.js   click-to-annotate, OCR/PDF word matching, toolbar actions
     └─ export.js        A4 PDF export
 ```
@@ -97,6 +99,8 @@ www/ (static site served by GitHub Pages / Node dev server / Capacitor)
 - Click-to-annotate with automatic word detection and font/colour matching
 - Tesseract.js OCR for images; native PDF text layout for PDFs
 - Annotation styling: font family, font size, colour, bold, delete, drag-to-move
+- Paper zoom: toolbar buttons (50%–300%), pinch-to-zoom on touch anchored where you pinch, Ctrl + scroll around the cursor, and Ctrl +/−/0 shortcuts
+- A4 export always renders pages at true unscaled size, regardless of the current zoom level
 - Session persistence via `localStorage`; complete reset on sign-out
 - A4 PDF export with all pages and annotations
 - Responsive dark landing page + light studio workspace

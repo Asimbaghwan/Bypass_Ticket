@@ -101,6 +101,38 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .toolbar-select:hover, .toolbar-select:focus { background: #f1f0ff; color: #5542d2; }
 
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(203, 213, 225, .9);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 4px 14px rgba(24, 34, 60, .06);
+}
+
+.zoom-button,
+.zoom-label {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  transition: color .16s ease, background .16s ease, transform .16s ease;
+}
+
+.zoom-button { width: 30px; font-size: 17px; }
+.zoom-label { min-width: 56px; padding: 0 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.zoom-button:hover, .zoom-label:hover { color: #5542d2; background: #efedff; }
+.zoom-button:active, .zoom-label:active { transform: scale(.94); }
+.zoom-button:disabled { cursor: not-allowed; opacity: .38; }
+.zoom-button:disabled:hover { color: #475569; background: transparent; }
+
 .upload-zone {
   background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(248,249,255,.96));
   transition: border-color .2s ease, background .2s ease, transform .2s ease, box-shadow .2s ease;
@@ -121,6 +153,50 @@ button { -webkit-tap-highlight-color: transparent; }
   width: 794px;
   margin: 0 auto;
   background: transparent;
+}
+
+.page-scroll {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+/* Let the app's pinch handler own two-finger zoom while single-finger panning
+   still scrolls the document naturally. */
+.page-scroll .pdf-page-wrapper,
+.page-scroll .annotation-text {
+  touch-action: pan-x pan-y;
+}
+
+.page-zoom-viewport {
+  --doc-visual-scale: 1;
+  position: relative;
+  margin: 0 auto;
+}
+
+.page-zoom-viewport > .a4-export-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 794px;
+  margin: 0;
+  transform: scale(var(--doc-visual-scale));
+  transform-origin: top left;
+}
+
+/* During PDF export the page is rendered at its true unscaled A4 width. */
+.page-zoom-viewport.exporting {
+  position: static;
+  width: auto !important;
+  height: auto !important;
+  margin: 0;
+}
+
+.page-zoom-viewport.exporting > .a4-export-page {
+  position: relative;
+  width: 794px !important;
+  margin: 0 auto;
+  transform: none;
 }
 
 .document-pages {
@@ -215,6 +291,8 @@ button { -webkit-tap-highlight-color: transparent; }
   display: none;
   align-items: center;
   gap: 2px;
+  transform: scale(calc(1 / var(--doc-visual-scale, 1)));
+  transform-origin: top right;
 }
 
 .annotation:hover .annotation-controls,
@@ -235,7 +313,7 @@ button { -webkit-tap-highlight-color: transparent; }
   box-shadow: 0 1px 5px rgba(15, 23, 42, .25);
 }
 
-.annotation-drag { cursor: grab; }
+.annotation-drag { cursor: grab; touch-action: none; }
 .annotation-drag:active { cursor: grabbing; }
 
 #pdf-canvas-container.exporting .annotation-controls { display: none; }

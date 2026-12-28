@@ -19,8 +19,13 @@ export const els = {
   fileError: document.getElementById('fileError'),
   documentWorkspace: document.getElementById('documentWorkspace'),
   fileName: document.getElementById('fileName'),
+  pageScroll: document.getElementById('pageScroll'),
+  pageZoomViewport: document.getElementById('pageZoomViewport'),
   pdfExportPage: document.getElementById('pdf-export-page'),
   canvasContainer: document.getElementById('pdf-canvas-container'),
+  zoomOut: document.getElementById('zoomOut'),
+  zoomIn: document.getElementById('zoomIn'),
+  zoomPercent: document.getElementById('zoomPercent'),
 
   // Annotation toolbar
   annotationToolbar: document.getElementById('annotationToolbar'),

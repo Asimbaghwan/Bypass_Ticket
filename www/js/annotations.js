@@ -108,6 +108,10 @@ function createAnnotation(x, y, fontSize = '14px', annotationLayer) {
     event.stopPropagation();
     const pageWrapper = annotation.closest('.pdf-page-wrapper');
     const bounds = pageWrapper.getBoundingClientRect();
+    const layoutWidth = pageWrapper.offsetWidth;
+    const layoutHeight = pageWrapper.offsetHeight;
+    const scaleX = layoutWidth / bounds.width;
+    const scaleY = layoutHeight / bounds.height;
     const startX = event.clientX;
     const startY = event.clientY;
     const startLeft = annotation.offsetLeft;
@@ -116,14 +120,20 @@ function createAnnotation(x, y, fontSize = '14px', annotationLayer) {
     function move(moveEvent) {
       const left = Math.max(
         0,
-        Math.min(bounds.width - annotation.offsetWidth, startLeft + moveEvent.clientX - startX),
+        Math.min(
+          layoutWidth - annotation.offsetWidth,
+          startLeft + (moveEvent.clientX - startX) * scaleX,
+        ),
       );
       const top = Math.max(
         0,
-        Math.min(bounds.height - annotation.offsetHeight, startTop + moveEvent.clientY - startY),
+        Math.min(
+          layoutHeight - annotation.offsetHeight,
+          startTop + (moveEvent.clientY - startY) * scaleY,
+        ),
       );
-      annotation.style.left = `${(left / bounds.width) * 100}%`;
-      annotation.style.top = `${(top / bounds.height) * 100}%`;
+      annotation.style.left = `${(left / layoutWidth) * 100}%`;
+      annotation.style.top = `${(top / layoutHeight) * 100}%`;
     }
     function stop() {
       dragButton.removeEventListener('pointermove', move);
@@ -177,18 +187,26 @@ function createOcrRegion(event, bounds, pageWrapper) {
   const source = getDocumentSource(pageWrapper);
   if (!source) return null;
 
-  const clickX = event.clientX - bounds.left;
-  const clickY = event.clientY - bounds.top;
-  const sourceScaleX = source.width / bounds.width;
-  const sourceScaleY = source.height / bounds.height;
+  // Convert the rendered (possibly zoomed) click into the page layout coordinate
+  // system (794px wide), so OCR metrics stay independent of the zoom level.
+  const layoutWidth = pageWrapper.offsetWidth;
+  const layoutHeight = pageWrapper.offsetHeight;
+  const visualToLayoutX = layoutWidth / bounds.width;
+  const visualToLayoutY = layoutHeight / bounds.height;
+  const clickX = (event.clientX - bounds.left) * visualToLayoutX;
+  const clickY = (event.clientY - bounds.top) * visualToLayoutY;
+  const sourceScaleX = source.width / layoutWidth;
+  const sourceScaleY = source.height / layoutHeight;
   if (![sourceScaleX, sourceScaleY].every(Number.isFinite) || sourceScaleX <= 0 || sourceScaleY <= 0) {
     throw new Error('The document canvas could not be mapped to its source image.');
   }
 
-  const left = Math.max(0, clickX - OCR_REGION_WIDTH / 2);
-  const top = Math.max(0, clickY - OCR_REGION_HEIGHT / 2);
-  const right = Math.min(bounds.width, clickX + OCR_REGION_WIDTH / 2);
-  const bottom = Math.min(bounds.height, clickY + OCR_REGION_HEIGHT / 2);
+  const regionHalfWidth = (OCR_REGION_WIDTH / 2) * visualToLayoutX;
+  const regionHalfHeight = (OCR_REGION_HEIGHT / 2) * visualToLayoutY;
+  const left = Math.max(0, clickX - regionHalfWidth);
+  const top = Math.max(0, clickY - regionHalfHeight);
+  const right = Math.min(layoutWidth, clickX + regionHalfWidth);
+  const bottom = Math.min(layoutHeight, clickY + regionHalfHeight);
   const sourceLeft = Math.max(0, Math.floor(left * sourceScaleX));
   const sourceTop = Math.max(0, Math.floor(top * sourceScaleY));
   const sourceRight = Math.min(source.width, Math.ceil(right * sourceScaleX));
@@ -223,6 +241,7 @@ function createOcrRegion(event, bounds, pageWrapper) {
     sourceTop,
     sourceScaleX,
     sourceScaleY,
+    maxDistance: 4 * OCR_UPSCALE * Math.max(sourceScaleX, sourceScaleY),
   };
 }
 
@@ -252,7 +271,7 @@ function getClosestRecognizedWord(words, clickX, clickY, maxDistance) {
   return closest;
 }
 
-function getPdfWordAtPoint(pageWrapper, clickX, clickY, bounds) {
+function getPdfWordAtPoint(pageWrapper, clickX, clickY, layoutWidth, layoutHeight) {
   const layout = pdfTextLayouts.get(pageWrapper);
   if (!layout) return null;
 
@@ -267,7 +286,7 @@ function getPdfWordAtPoint(pageWrapper, clickX, clickY, bounds) {
     const [a, b, , , originX, originY] = item.transform;
     if (Math.abs(b) > 0.01 || Math.abs(a) <= 0) return;
 
-    const scale = (layout.scale * bounds.width) / PDF_PAGE_WIDTH;
+    const scale = layout.scale * (layoutWidth / PDF_PAGE_WIDTH);
     const style = layout.styles[item.fontName] || {};
     const fontSize = Math.hypot(a, b) * scale;
     const itemHeight = (item.height || Math.abs(a)) * scale;
@@ -309,16 +328,17 @@ function getPdfWordAtPoint(pageWrapper, clickX, clickY, bounds) {
     });
   });
 
-  if (!closest || closest.left > bounds.width || closest.top > bounds.height) return null;
+  if (!closest || closest.left > layoutWidth || closest.top > layoutHeight) return null;
   return closest;
 }
 
 function getSampledTextColor(pageWrapper, left, top, width, height) {
   const source = getDocumentSource(pageWrapper);
   if (!source) return null;
-  const wrapperBounds = pageWrapper.getBoundingClientRect();
-  const sourceScaleX = source.width / wrapperBounds.width;
-  const sourceScaleY = source.height / wrapperBounds.height;
+  const layoutWidth = pageWrapper.offsetWidth;
+  const layoutHeight = pageWrapper.offsetHeight;
+  const sourceScaleX = source.width / layoutWidth;
+  const sourceScaleY = source.height / layoutHeight;
   const x = Math.max(0, Math.floor(left * sourceScaleX));
   const y = Math.max(0, Math.floor(top * sourceScaleY));
   const sampleWidth = Math.min(source.width - x, Math.ceil(width * sourceScaleX));
@@ -370,10 +390,10 @@ function getSampledTextColor(pageWrapper, left, top, width, height) {
     .join('')}`;
 }
 
-function applyWordMetrics(annotation, word, pageWrapper, bounds) {
+function applyWordMetrics(annotation, word, pageWrapper, layoutWidth, layoutHeight) {
   const text = annotation.querySelector('.annotation-text');
-  annotation.style.left = `${Math.max(0, Math.min(1, word.left / bounds.width)) * 100}%`;
-  annotation.style.top = `${Math.max(0, Math.min(1, word.top / bounds.height)) * 100}%`;
+  annotation.style.left = `${Math.max(0, Math.min(1, word.left / layoutWidth)) * 100}%`;
+  annotation.style.top = `${Math.max(0, Math.min(1, word.top / layoutHeight)) * 100}%`;
   annotation.style.maxWidth = 'none';
   text.style.width = 'auto';
   text.style.minWidth = `${word.width}px`;
@@ -393,11 +413,13 @@ function applyWordMetrics(annotation, word, pageWrapper, bounds) {
 }
 
 async function applyDetectedWord(annotation, event, bounds, pageWrapper) {
-  const clickX = event.clientX - bounds.left;
-  const clickY = event.clientY - bounds.top;
-  const pdfWord = getPdfWordAtPoint(pageWrapper, clickX, clickY, bounds);
+  const layoutWidth = pageWrapper.offsetWidth;
+  const layoutHeight = pageWrapper.offsetHeight;
+  const clickX = (event.clientX - bounds.left) * (layoutWidth / bounds.width);
+  const clickY = (event.clientY - bounds.top) * (layoutHeight / bounds.height);
+  const pdfWord = getPdfWordAtPoint(pageWrapper, clickX, clickY, layoutWidth, layoutHeight);
   if (pdfWord) {
-    applyWordMetrics(annotation, pdfWord, pageWrapper, bounds);
+    applyWordMetrics(annotation, pdfWord, pageWrapper, layoutWidth, layoutHeight);
     return true;
   }
 
@@ -418,7 +440,7 @@ async function applyDetectedWord(annotation, event, bounds, pageWrapper) {
     Array.isArray(result.data.words) ? result.data.words : [],
     region.clickX,
     region.clickY,
-    4 * OCR_UPSCALE * Math.max(region.sourceScaleX, region.sourceScaleY),
+    region.maxDistance,
   );
   if (!word) return false;
 
@@ -457,7 +479,8 @@ async function applyDetectedWord(annotation, event, bounds, pageWrapper) {
       fontFamily,
     },
     pageWrapper,
-    bounds,
+    layoutWidth,
+    layoutHeight,
   );
   return true;
 }
