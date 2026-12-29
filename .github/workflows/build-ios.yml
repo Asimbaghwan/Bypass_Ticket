@@ -1,0 +1,97 @@
+name: Build iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to attach the unsigned iOS build to (for example v1.2.0)"
+        required: false
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    name: iOS (unsigned IPA)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Ensure CocoaPods
+        run: |
+          command -v pod >/dev/null 2>&1 || (sudo gem install cocoapods --no-document)
+          pod --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync Capacitor iOS project
+        run: npx cap sync ios
+
+      - name: Build unsigned iOS app
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p build dist-ios
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-derived \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build | tee build/xcodebuild.log | tail -n 100
+          APP_PATH=$(find build/ios-derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app bundle was produced." >&2
+            exit 1
+          fi
+          echo "Built app: $APP_PATH"
+          mkdir -p dist-ios/Payload
+          cp -R "$APP_PATH" dist-ios/Payload/App.app
+          (cd dist-ios && zip -qry "Bypass-Ticket-${VERSION}-ios-unsigned.ipa" Payload)
+          ls -lh dist-ios
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: bypass-ticket-ios
+          path: dist-ios/*.ipa
+          if-no-files-found: error
+
+  attach-release:
+    name: Attach iOS build to release
+    needs: ios
+    if: inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: bypass-ticket-ios
+          path: release-assets
+
+      - name: List IPA
+        run: ls -lh release-assets
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: release-assets/*.ipa
+          fail_on_unmatched_files: true

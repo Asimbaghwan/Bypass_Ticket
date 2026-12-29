@@ -107,7 +107,32 @@ async function sharePdf(blob, filename) {
   );
 }
 
-function printCanvases(canvases) {
+function buildPrintHtml(canvases) {
+  const images = canvases
+    .map((canvas) => `<img src="${canvas.toDataURL('image/jpeg', 0.95)}" alt="">`)
+    .join('');
+  return `<!DOCTYPE html><html><head><title>Print</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}img:last-child{page-break-after:auto}</style></head><body>${images}</body></html>`;
+}
+
+async function printCanvases(canvases) {
+  const printHtml = buildPrintHtml(canvases);
+  const desktop = window.bypassDesktop;
+
+  // Electron shell: use Chromium's native print dialog through the preload bridge.
+  if (desktop && typeof desktop.printHtml === 'function') {
+    try {
+      const result = await desktop.printHtml(printHtml);
+      if (!result || !result.ok) {
+        throw new Error((result && result.error) || 'Printing was canceled.');
+      }
+      return true;
+    } catch (error) {
+      console.error('Printing failed in the desktop app.', error);
+      showToast('Printing could not start or was canceled.', { type: 'error' });
+      return false;
+    }
+  }
+
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.position = 'fixed';
@@ -121,15 +146,10 @@ function printCanvases(canvases) {
   if (!doc) {
     iframe.remove();
     showToast('Printing is not available in this browser.', { type: 'error' });
-    return;
+    return false;
   }
-  const images = canvases
-    .map((canvas) => `<img src="${canvas.toDataURL('image/jpeg', 0.95)}" alt="">`)
-    .join('');
   doc.open();
-  doc.write(
-    `<!DOCTYPE html><html><head><title>Print</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}img:last-child{page-break-after:auto}</style></head><body>${images}</body></html>`,
-  );
+  doc.write(printHtml);
   doc.close();
   window.setTimeout(() => {
     try {
@@ -141,6 +161,7 @@ function printCanvases(canvases) {
     }
     window.setTimeout(() => iframe.remove(), 60000);
   }, 350);
+  return true;
 }
 
 async function runExport(mode) {
@@ -183,8 +204,8 @@ async function runExport(mode) {
     if (mode.startsWith('pdf') || mode === 'share-pdf' || mode === 'print') {
       const canvases = await capturePages(allPages);
       if (mode === 'print') {
-        printCanvases(canvases);
-        showToast('Print dialog requested.', { duration: 1800 });
+        const started = await printCanvases(canvases);
+        if (started) showToast('Print dialog requested.', { duration: 1800 });
       } else {
         const config = PDF_OPTIONS[mode] || PDF_OPTIONS['pdf-a4-p'];
         const pdf = createPdfFromCanvases(canvases, {

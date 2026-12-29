@@ -8,3 +8,9 @@ node_modules/
 android/local.properties
 *.log
 .DS_Store
+
+# Desktop & iOS build output
+dist-desktop/
+dist-ios/
+ios/App/build/
+ios/App/DerivedData/

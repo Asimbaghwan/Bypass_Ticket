@@ -1,3 +1,4 @@
+import { setupInstall } from './install.js';
 import { isNativeApp } from './config.js';
 import { els } from './dom.js';
 import { closeModal, openModal, setupModals } from './modal.js';
@@ -112,5 +113,6 @@ export function setupUi() {
   setupTheme();
   setupHelp();
   setupOfflineIndicator();
+  setupInstall();
   registerServiceWorker();
 }

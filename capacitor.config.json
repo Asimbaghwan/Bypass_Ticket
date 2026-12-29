@@ -1,5 +1,11 @@
 {
   "appId": "com.asimbaghwan.bypassticket",
   "appName": "Bypass Ticket",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "GoogleAuth": {
+      "scopes": ["profile", "email"],
+      "serverClientId": "1005085884078-7l3vpd6tdbgl7ceckph10dfcqgm9hufg.apps.googleusercontent.com"
+    }
+  }
 }

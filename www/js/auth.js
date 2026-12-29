@@ -1,8 +1,10 @@
 import {
   GOOGLE_WEB_CLIENT_ID,
+  IOS_GOOGLE_CLIENT_ID,
   PROFILE_KEY,
   capacitor,
   isAndroidApp,
+  isIOSApp,
   isNativeApp,
   isPlaceholderClientId,
 } from './config.js';
@@ -121,12 +123,20 @@ function initializeGoogleSignIn() {
 }
 
 function configureNativeGoogleSignIn() {
-  if (!isAndroidApp) {
-    els.authMessage.textContent = 'Native Google sign-in is currently configured for Android only.';
+  if (!isAndroidApp && !isIOSApp) {
+    els.authMessage.textContent = 'Native Google sign-in is configured for Android and iOS only.';
     return;
   }
 
-  if (isPlaceholderClientId(GOOGLE_WEB_CLIENT_ID)) {
+  if (isIOSApp && isPlaceholderClientId(IOS_GOOGLE_CLIENT_ID)) {
+    els.authMessage.textContent =
+      'Native iOS sign-in needs a free iOS OAuth client. Set IOS_GOOGLE_CLIENT_ID in js/config.js and its URL scheme in Info.plist, or open the site in Safari and choose Add to Home Screen.';
+    return;
+  }
+
+  const nativeClientId = isIOSApp ? IOS_GOOGLE_CLIENT_ID : GOOGLE_WEB_CLIENT_ID;
+
+  if (isPlaceholderClientId(nativeClientId)) {
     els.authMessage.textContent =
       'Add your Google Web client ID in js/config.js to enable native sign-in.';
     return;
@@ -168,12 +178,12 @@ function configureNativeGoogleSignIn() {
     }
   });
 
-  // @codetrix-studio/capacitor-google-auth expects the Web (server) client ID here.
-  // Create a matching Android OAuth client (package name + SHA-1) in Google Cloud Console.
+  // @codetrix-studio/capacitor-google-auth expects the platform OAuth client ID:
+  // Android uses the Web (server) client ID, iOS uses an iOS-type client ID.
   // The Android plugin parses `scopes` as a comma-separated string (not an array).
   state.nativeGoogleAuth
     .initialize({
-      clientId: GOOGLE_WEB_CLIENT_ID,
+      clientId: nativeClientId,
       scopes: 'profile,email',
     })
     .then(() => {
@@ -182,8 +192,9 @@ function configureNativeGoogleSignIn() {
     .catch((error) => {
       console.error('Unable to initialize native Google sign-in.', error);
       nativeGoogleButton.hidden = true;
-      els.authMessage.textContent =
-        'Native Google sign-in could not be initialized. Check the Android OAuth configuration.';
+      els.authMessage.textContent = `Native Google sign-in could not be initialized. Check the ${
+        isIOSApp ? 'iOS' : 'Android'
+      } OAuth configuration.`;
     });
 }
 

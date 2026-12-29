@@ -1,24 +1,120 @@
 {
   "name": "bypass-ticket",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Bypass Document Studio — annotate PDFs and images, detect invoice fields, and export clean PDFs/images (web + Capacitor Android).",
+  "description": "Bypass Document Studio — annotate PDFs and images, detect invoice fields, and export clean PDFs/images offline (web/PWA, Electron desktop, Android, iOS).",
+  "author": {
+    "name": "Md Asim Baghwan",
+    "email": "asimbaghwan2804@gmail.com"
+  },
+  "main": "electron/main.cjs",
   "scripts": {
     "start": "node scripts/serve.mjs",
     "dev": "node scripts/serve.mjs",
     "build:css": "tailwindcss -i ./src/styles.css -o ./www/css/styles.css --minify",
     "watch:css": "tailwindcss -i ./src/styles.css -o ./www/css/styles.css --watch",
     "android:sync": "cap sync android",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "ios:sync": "cap sync ios",
+    "ios:open": "cap open ios",
+    "desktop": "electron .",
+    "desktop:pack": "electron-builder --dir --publish never",
+    "desktop:build": "electron-builder --publish never",
+    "desktop:build:win": "electron-builder --win --publish never",
+    "desktop:build:mac": "electron-builder --mac --publish never",
+    "desktop:build:linux": "electron-builder --linux --publish never"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.3",
     "@capacitor/cli": "^6.2.3",
     "@capacitor/core": "^6.2.3",
+    "@capacitor/ios": "^6.2.4",
     "@codetrix-studio/capacitor-google-auth": "^3.4.0-rc.4"
   },
   "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "tailwindcss": "^3.4.17"
+  },
+  "build": {
+    "appId": "com.asimbaghwan.bypassticket",
+    "productName": "Bypass Ticket",
+    "artifactName": "Bypass-Ticket-${version}-${os}-${arch}.${ext}",
+    "copyright": "Copyright © 2026 Md Asim Baghwan",
+    "directories": {
+      "output": "dist-desktop",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "www/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "nodeGypRebuild": false,
+    "electronLanguages": ["en-US"],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Bypass Ticket",
+      "uninstallDisplayName": "Bypass Ticket",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["x64", "arm64"]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "Bypass Ticket ${version}",
+      "icon": "build/icon.icns",
+      "contents": [
+        { "x": 140, "y": 220, "type": "file" },
+        { "x": 410, "y": 220, "type": "link", "path": "/Applications" }
+      ]
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        },
+        {
+          "target": "deb",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icons",
+      "category": "Office",
+      "executableName": "bypass-ticket",
+      "maintainer": "Md Asim Baghwan <asimbaghwan2804@gmail.com>",
+      "vendor": "Md Asim Baghwan",
+      "synopsis": "Offline PDF and image annotation studio",
+      "description": "Annotate PDFs and images with word-matched text, shapes, signatures, redactions and invoice field detection, then export clean PDFs or images. Works offline and keeps files on your device."
+    }
   }
 }

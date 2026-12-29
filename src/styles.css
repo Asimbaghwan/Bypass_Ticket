@@ -1386,6 +1386,143 @@ body.modal-open { overflow: hidden; }
 .theme-dark .toast { background: #1e293b; }
 
 /* ==========================================================================
+   Install / cross-platform prompt
+   ========================================================================== */
+.install-login-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, .07);
+}
+.install-cta {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  border: 1px solid rgba(196, 181, 253, .28);
+  border-radius: 999px;
+  background: rgba(139, 92, 246, .13);
+  color: #e9e3ff;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .12s ease;
+}
+.install-cta:hover {
+  border-color: rgba(196, 181, 253, .5);
+  background: rgba(139, 92, 246, .24);
+  color: #ffffff;
+}
+.install-cta:active { transform: scale(.97); }
+.install-platforms {
+  color: #5f6b85;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.install-status {
+  display: none;
+  margin-top: 11px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.install-status.is-visible { display: block; }
+.install-app-btn { width: 100%; margin-top: 10px; }
+.install-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+.install-card {
+  padding: 12px 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+.install-card.is-current {
+  border-color: #a5b4fc;
+  background: #eef2ff;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, .14);
+}
+.install-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.install-card-head h3 {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+.install-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.install-card-text {
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.install-card-text strong { color: #334155; font-weight: 700; }
+.install-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 9px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.install-card-links a {
+  color: #4f46e5;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgba(79, 70, 229, .35);
+  text-underline-offset: 2px;
+}
+.install-card-links a:hover { color: #3730a3; }
+.install-footnote {
+  margin-top: 12px;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.theme-dark .install-status { background: rgba(99, 102, 241, .18); color: #c7d2fe; }
+.theme-dark .install-card { border-color: rgba(148, 163, 184, .18); background: #0f172a; }
+.theme-dark .install-card.is-current {
+  border-color: #818cf8;
+  background: rgba(99, 102, 241, .18);
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, .2);
+}
+.theme-dark .install-card-head h3 { color: #e2e8f0; }
+.theme-dark .install-badge { background: rgba(99, 102, 241, .25); color: #c7d2fe; }
+.theme-dark .install-card-text,
+.theme-dark .install-card-text strong { color: #cbd5e1; }
+.theme-dark .install-card-links { color: #94a3b8; }
+.theme-dark .install-card-links a { color: #a5b4fc; }
+.theme-dark .install-footnote { color: #94a3b8; }
+
+/* ==========================================================================
    Mobile-first improvements
    ========================================================================== */
 @media (max-width: 640px) {
@@ -1441,6 +1578,8 @@ body.modal-open { overflow: hidden; }
   .modal-head { padding: 16px 16px 0; }
   .modal-body { padding: 10px 16px 18px; }
   .presets-list { grid-template-columns: 1fr; }
+  .install-grid { grid-template-columns: 1fr; }
+  .install-cta { min-height: 40px; padding: 0 18px; font-size: 13px; }
   .ocr-select { max-width: 148px; font-size: 11px; }
   .page-nav .zoom-button { width: 34px; height: 34px; }
   .annotation-control { width: 22px; height: 22px; font-size: 13px; }

@@ -9,6 +9,8 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Bypass">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./css/fonts.css">
@@ -77,6 +79,14 @@
           and
           <a href="./privacy.html" class="text-slate-400 underline decoration-slate-600 underline-offset-2 hover:text-slate-200">Privacy Policy</a>.
         </p>
+
+        <div id="installLoginRow" class="install-login-row">
+          <button id="installLoginBtn" type="button" class="install-cta" title="Install Bypass as an app on this device">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Install app</span>
+          </button>
+          <span class="install-platforms">Windows · macOS · Linux · Android · iOS</span>
+        </div>
       </section>
 
       <footer class="mt-7 flex flex-col items-center justify-center gap-2.5 text-xs text-slate-600">
@@ -112,6 +122,9 @@
         <div class="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
           <span id="offlineBadge" class="offline-badge hidden" title="No internet connection — local features still work">Offline</span>
           <span id="autosaveStatus" class="autosave-status hidden text-[11px] font-medium text-slate-500 sm:inline" role="status" aria-live="polite"></span>
+          <button id="installNavBtn" type="button" class="nav-icon-btn" aria-label="Install app on this device" title="Install app">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
           <button id="themeToggle" type="button" class="nav-icon-btn" aria-label="Toggle dark mode" aria-pressed="false" title="Switch to dark theme">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
           </button>
@@ -580,6 +593,75 @@
             </ul>
           </section>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install / cross-platform modal -->
+  <div id="installModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="installTitle" aria-hidden="true">
+    <div class="modal-card modal-card--wide">
+      <div class="modal-head">
+        <div>
+          <p class="modal-eyebrow">Desktop, web &amp; mobile</p>
+          <h2 id="installTitle" class="modal-title">Install Bypass on your device</h2>
+        </div>
+        <button type="button" class="modal-x" data-close-modal aria-label="Close install guide">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-text">Use Bypass as an app for a full-screen window, a taskbar or home-screen icon, and offline access. Everything still runs on this device.</p>
+        <p id="installStatus" class="install-status" role="status" aria-live="polite"></p>
+        <button id="installAppBtn" type="button" class="btn-primary btn-sm install-app-btn hidden">Install app on this device</button>
+        <div id="installGrid" class="install-grid">
+          <section class="install-card" data-install-platform="desktop">
+            <div class="install-card-head">
+              <h3>Windows · macOS · Linux</h3>
+              <span class="install-badge">Desktop</span>
+            </div>
+            <p class="install-card-text">In Chrome or Edge, use the <strong>Install app</strong> icon in the address bar (or <strong>⋮ → Cast, save and share → Install page as app</strong>). On Safari for macOS choose <strong>File → Add to Dock</strong>.</p>
+            <p class="install-card-links">
+              <a href="https://github.com/Asimbaghwan/Bypass_Ticket/releases/download/v1.2.0/Bypass-Ticket-1.2.0-win-x64.exe" target="_blank" rel="noopener">Windows .exe</a>
+              <span>·</span>
+              <a href="https://github.com/Asimbaghwan/Bypass_Ticket/releases/download/v1.2.0/Bypass-Ticket-1.2.0-mac-arm64.dmg" target="_blank" rel="noopener">Mac Apple Silicon</a>
+              <span>·</span>
+              <a href="https://github.com/Asimbaghwan/Bypass_Ticket/releases/download/v1.2.0/Bypass-Ticket-1.2.0-mac-x64.dmg" target="_blank" rel="noopener">Mac Intel</a>
+              <span>·</span>
+              <a href="https://github.com/Asimbaghwan/Bypass_Ticket/releases/download/v1.2.0/Bypass-Ticket-1.2.0-linux-x64.AppImage" target="_blank" rel="noopener">Linux AppImage</a>
+              <span>·</span>
+              <a href="https://github.com/Asimbaghwan/Bypass_Ticket/releases/download/v1.2.0/Bypass-Ticket-1.2.0-linux-x64.deb" target="_blank" rel="noopener">.deb</a>
+            </p>
+          </section>
+          <section class="install-card" data-install-platform="android">
+            <div class="install-card-head">
+              <h3>Android</h3>
+              <span class="install-badge">Mobile</span>
+            </div>
+            <p class="install-card-text">Open this site in Chrome and tap <strong>Install app</strong> (or <strong>⋮ → Install app</strong>). Prefer a standalone app? Download the APK and allow installing unknown apps when prompted.</p>
+            <p class="install-card-links">
+              <a href="https://github.com/Asimbaghwan/Bypass_Ticket/releases/download/v1.2.0/Bypass-Ticket-v1.2.0.apk" target="_blank" rel="noopener">Download Android APK (v1.2.0)</a>
+            </p>
+          </section>
+          <section class="install-card" data-install-platform="ios">
+            <div class="install-card-head">
+              <h3>iPhone &amp; iPad</h3>
+              <span class="install-badge">Mobile</span>
+            </div>
+            <p class="install-card-text">Open this site in <strong>Safari</strong>, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong> and choose <strong>Add</strong>. It opens full-screen and works offline — no App Store download is needed.</p>
+            <p class="install-card-links">
+              <a href="https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest" target="_blank" rel="noopener">All downloads &amp; releases</a>
+            </p>
+          </section>
+          <section class="install-card" data-install-platform="offline">
+            <div class="install-card-head">
+              <h3>Works offline</h3>
+              <span class="install-badge">PWA</span>
+            </div>
+            <p class="install-card-text">After the first visit, the app, fonts, PDF renderer and English/Hindi OCR are cached on your device. Export as PDF, PNG or JPG even without internet.</p>
+            <p class="install-card-links">
+              <a href="https://github.com/Asimbaghwan/Bypass_Ticket" target="_blank" rel="noopener">Source &amp; release notes</a>
+            </p>
+          </section>
+        </div>
+        <p class="install-footnote">Your files never leave this device. On the same browser, the installed app shares your saved projects and theme.</p>
       </div>
     </div>
   </div>
