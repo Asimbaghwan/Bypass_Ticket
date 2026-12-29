@@ -278,7 +278,7 @@ export function initializeOcrWorker(language = state.ocrLanguage) {
     corePath: new URL('./vendor/tesseract/', base).href,
     langPath: bundled
       ? new URL('./vendor/tesseract/lang', base).href
-      : 'https://tessdata.projectnaptha.com/4.0.0_fast',
+      : 'https://tessdata.projectnaptha.com/4.0.0_fast/lang/',
     workerBlobURL: false,
   };
   state.ocrWorkerLanguage = lang;
