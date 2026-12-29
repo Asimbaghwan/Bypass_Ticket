@@ -1,0 +1,25 @@
+{
+  "name": "Bypass Document Studio",
+  "short_name": "Bypass",
+  "description": "Annotate PDFs and images with text, shapes, signatures and redactions, detect invoice fields, and export clean PDFs — offline-ready on your device.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080b14",
+  "theme_color": "#080b14",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

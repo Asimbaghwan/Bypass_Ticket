@@ -1,0 +1,131 @@
+/* Bypass Document Studio — offline service worker.
+   Precaches the app shell, PDF renderer, export libraries, fonts and the
+   bundled OCR engine + English/Hindi language data. */
+const VERSION = 'bypass-v4';
+const PRECACHE = [
+  './',
+  './index.html',
+  './privacy.html',
+  './terms.html',
+  './favicon.svg',
+  './manifest.webmanifest',
+  './css/fonts.css',
+  './css/styles.css',
+  './js/annotations.js',
+  './js/auth.js',
+  './js/batch.js',
+  './js/bus.js',
+  './js/capture.js',
+  './js/config.js',
+  './js/document.js',
+  './js/dom.js',
+  './js/export.js',
+  './js/history.js',
+  './js/main.js',
+  './js/modal.js',
+  './js/objects.js',
+  './js/pages.js',
+  './js/panels.js',
+  './js/presets.js',
+  './js/projects.js',
+  './js/selection.js',
+  './js/signature.js',
+  './js/smart.js',
+  './js/state.js',
+  './js/tools.js',
+  './js/toast.js',
+  './js/ui.js',
+  './js/zoom.js',
+  './vendor/pdfjs/pdf.min.js',
+  './vendor/pdfjs/pdf.worker.min.js',
+  './vendor/html2canvas.min.js',
+  './vendor/jspdf.umd.min.js',
+  './vendor/tesseract/tesseract.min.js',
+  './vendor/tesseract/worker.min.js',
+  './vendor/tesseract/tesseract-core-simd.wasm.js',
+  './vendor/tesseract/tesseract-core.wasm.js',
+  './vendor/tesseract/tesseract-core-simd-lstm.wasm.js',
+  './vendor/tesseract/tesseract-core-lstm.wasm.js',
+  './vendor/tesseract/lang/eng.traineddata.gz',
+  './vendor/tesseract/lang/hin.traineddata.gz',
+  './vendor/fonts/dm-sans-latin.woff2',
+  './vendor/fonts/manrope-latin.woff2',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(VERSION)
+      .then((cache) =>
+        Promise.allSettled(
+          PRECACHE.map((url) =>
+            cache.add(new Request(url, { cache: 'reload' })).catch((error) => {
+              console.warn('[sw] Could not precache', url, error);
+            }),
+          ),
+        ),
+      )
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+function isCacheable(request, url) {
+  if (request.method !== 'GET') return false;
+  if (url.origin !== self.location.origin) return false;
+  return true;
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (!isCacheable(request, url)) return;
+  // Never intercept range requests (PDF.js worker uses them for some fetches).
+  if (request.headers.has('range')) return;
+
+  // Navigations: network-first so updates appear, falling back to cached shell.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put('./index.html', copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() =>
+          caches.match(request).then((cached) => cached || caches.match('./index.html')),
+        ),
+    );
+    return;
+  }
+
+  // Static assets: stale-while-revalidate so the app opens instantly offline.
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const network = fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => cached);
+      return cached || network;
+    }),
+  );
+});

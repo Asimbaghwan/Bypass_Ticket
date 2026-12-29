@@ -1,27 +1,39 @@
 import { deleteAnnotation } from './annotations.js';
+import { notifyDocChanged } from './bus.js';
+import {
+  canvasToBlob,
+  captureElementToCanvas,
+  createPdfFromCanvases,
+  downloadBlob,
+  pdfToBlob,
+  sanitizeFilename,
+} from './capture.js';
 import { setFileError } from './document.js';
 import { els } from './dom.js';
+import { state } from './state.js';
+import { showToast } from './toast.js';
 import { refreshZoomLayout } from './zoom.js';
 
-els.exportPdf.addEventListener('click', async (event) => {
-  const button = event.currentTarget;
-  const label = button.querySelector('.export-label');
-  if (!els.canvasContainer.querySelector('.pdf-page-wrapper img, .pdf-page-wrapper canvas')) {
-    setFileError('Upload a document before exporting.');
-    return;
-  }
-  if (typeof window.html2pdf !== 'function') {
-    setFileError('PDF export could not load. Check your connection and try again.');
-    return;
-  }
+const DEFAULT_LABEL = 'Export';
 
-  button.disabled = true;
-  label.textContent = 'Preparing PDF…';
-  els.canvasContainer.querySelectorAll('.annotation').forEach((annotation) => {
-    if (!annotation.querySelector('.annotation-text').textContent.trim()) {
-      deleteAnnotation(annotation);
-    }
-  });
+const PDF_OPTIONS = {
+  'pdf-a4-p': { format: 'a4', orientation: 'portrait', suffix: '' },
+  'pdf-a4-l': { format: 'a4', orientation: 'landscape', suffix: '-landscape' },
+  'pdf-letter-p': { format: 'letter', orientation: 'portrait', suffix: '-letter' },
+  'pdf-letter-l': { format: 'letter', orientation: 'landscape', suffix: '-letter-landscape' },
+};
+
+function getPageWrappers() {
+  return Array.from(els.canvasContainer.querySelectorAll('.pdf-page-wrapper'));
+}
+
+function setMenuOpen(open) {
+  if (!els.exportMenu || !els.exportPdf) return;
+  els.exportMenu.classList.toggle('hidden', !open);
+  els.exportPdf.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function beginCapture() {
   const scrollState = {
     windowX: window.scrollX,
     windowY: window.scrollY,
@@ -30,40 +42,241 @@ els.exportPdf.addEventListener('click', async (event) => {
   els.canvasContainer.classList.add('exporting');
   if (els.pdfExportPage) els.pdfExportPage.classList.add('exporting');
   if (els.pageZoomViewport) els.pageZoomViewport.classList.add('exporting');
+  if (els.pageScroll) els.pageScroll.classList.add('exporting');
   // html2canvas offsets absolute annotations by the window's scroll position.
   // Capture from the top of the page, then restore the user's view afterwards.
   window.scrollTo(0, 0);
   if (els.pageScroll) els.pageScroll.scrollLeft = 0;
-  try {
-    await window
-      .html2pdf()
-      .set({
-        margin: 0,
-        filename: 'Bypass-Annotated-Document.pdf',
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        // 1125px high (instead of 1123) absorbs the 1px rounding of A4-sized page
-        // wrappers so stacked pages do not spill onto blank extra PDF pages.
-        jsPDF: { unit: 'px', format: [794, 1125], orientation: 'portrait' },
-        pagebreak: {
-          mode: ['css', 'legacy'],
-          before: '#pdf-canvas-container .pdf-page-wrapper:not(:first-child)',
-        },
-      })
-      .from(els.pdfExportPage)
-      .save();
-    setFileError('');
-  } catch (error) {
-    console.error('PDF export failed.', error);
-    setFileError('The PDF could not be exported. Please try again.');
-  } finally {
-    els.canvasContainer.classList.remove('exporting');
-    if (els.pdfExportPage) els.pdfExportPage.classList.remove('exporting');
-    if (els.pageZoomViewport) els.pageZoomViewport.classList.remove('exporting');
-    refreshZoomLayout();
-    if (els.pageScroll) els.pageScroll.scrollLeft = scrollState.pageScrollLeft;
-    window.scrollTo(scrollState.windowX, scrollState.windowY);
-    button.disabled = false;
-    label.textContent = 'Export A4 PDF';
+  return scrollState;
+}
+
+function endCapture(scrollState) {
+  els.canvasContainer.classList.remove('exporting');
+  if (els.pdfExportPage) els.pdfExportPage.classList.remove('exporting');
+  if (els.pageZoomViewport) els.pageZoomViewport.classList.remove('exporting');
+  if (els.pageScroll) els.pageScroll.classList.remove('exporting');
+  refreshZoomLayout();
+  if (els.pageScroll) els.pageScroll.scrollLeft = scrollState.pageScrollLeft;
+  window.scrollTo(scrollState.windowX, scrollState.windowY);
+}
+
+async function capturePages(wrappers) {
+  const canvases = [];
+  for (const wrapper of wrappers) {
+    // eslint-disable-next-line no-await-in-loop
+    const canvas = await captureElementToCanvas(wrapper, { scale: 2 });
+    canvases.push(canvas);
+    // Yield to the event loop between pages so large documents stay responsive.
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => window.setTimeout(resolve, 20));
   }
-});
+  return canvases;
+}
+
+function baseFileName() {
+  return sanitizeFilename(els.fileName.textContent || 'Bypass-Annotated-Document', 'Bypass-Annotated-Document');
+}
+
+async function sharePdf(blob, filename) {
+  let canShare = false;
+  try {
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    canShare =
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] });
+    if (canShare) {
+      try {
+        await navigator.share({ files: [file], title: filename, text: 'Annotated document' });
+        showToast('Shared.', { type: 'success' });
+        return;
+      } catch (error) {
+        if (error && error.name === 'AbortError') return;
+        console.warn('Native share failed; downloading instead.', error);
+      }
+    }
+  } catch (error) {
+    console.warn('Native share check failed; downloading instead.', error);
+  }
+  downloadBlob(blob, filename);
+  showToast(
+    canShare
+      ? 'Sharing failed — the PDF was downloaded instead.'
+      : 'Sharing is not supported here — the PDF was downloaded instead.',
+    { duration: 3200 },
+  );
+}
+
+function printCanvases(canvases) {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+  const doc = iframe.contentDocument || iframe.contentWindow?.document;
+  if (!doc) {
+    iframe.remove();
+    showToast('Printing is not available in this browser.', { type: 'error' });
+    return;
+  }
+  const images = canvases
+    .map((canvas) => `<img src="${canvas.toDataURL('image/jpeg', 0.95)}" alt="">`)
+    .join('');
+  doc.open();
+  doc.write(
+    `<!DOCTYPE html><html><head><title>Print</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}img:last-child{page-break-after:auto}</style></head><body>${images}</body></html>`,
+  );
+  doc.close();
+  window.setTimeout(() => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (error) {
+      console.error('Printing failed.', error);
+      showToast('Printing could not start in this browser.', { type: 'error' });
+    }
+    window.setTimeout(() => iframe.remove(), 60000);
+  }, 350);
+}
+
+async function runExport(mode) {
+  if (!els.canvasContainer.querySelector('.pdf-page-wrapper img, .pdf-page-wrapper canvas')) {
+    setFileError('Upload a document before exporting.');
+    return;
+  }
+  if (!window.html2canvas || !window.jspdf?.jsPDF) {
+    setFileError('Export libraries could not load. Reload the app and try again.');
+    return;
+  }
+
+  const button = els.exportPdf;
+  const label = button.querySelector('.export-label');
+  const allPages = getPageWrappers();
+  if (!allPages.length) return;
+  let busyLabel = 'Preparing…';
+  if (mode.startsWith('pdf')) busyLabel = 'Preparing PDF…';
+  else if (mode.startsWith('png') || mode.startsWith('jpg')) busyLabel = 'Preparing images…';
+  else if (mode === 'print') busyLabel = 'Preparing print…';
+  else if (mode === 'share-pdf') busyLabel = 'Preparing share…';
+
+  button.disabled = true;
+  setMenuOpen(false);
+  if (label) label.textContent = busyLabel;
+  setFileError('');
+
+  let cleanedEmpty = false;
+  els.canvasContainer.querySelectorAll('.annotation').forEach((annotation) => {
+    if (!annotation.querySelector('.annotation-text')?.textContent.trim()) {
+      deleteAnnotation(annotation);
+      cleanedEmpty = true;
+    }
+  });
+  if (cleanedEmpty) notifyDocChanged('commit', 'cleanup');
+
+  const scrollState = beginCapture();
+  try {
+    const base = baseFileName();
+    if (mode.startsWith('pdf') || mode === 'share-pdf' || mode === 'print') {
+      const canvases = await capturePages(allPages);
+      if (mode === 'print') {
+        printCanvases(canvases);
+        showToast('Print dialog requested.', { duration: 1800 });
+      } else {
+        const config = PDF_OPTIONS[mode] || PDF_OPTIONS['pdf-a4-p'];
+        const pdf = createPdfFromCanvases(canvases, {
+          format: config.format,
+          orientation: config.orientation,
+        });
+        const blob = pdfToBlob(pdf);
+        const filename = `${base}${config.suffix || ''}.pdf`;
+        if (mode === 'share-pdf') {
+          await sharePdf(blob, filename);
+        } else {
+          downloadBlob(blob, filename);
+          const sizeLabel = config.format === 'letter' ? 'Letter' : 'A4';
+          showToast(`${sizeLabel} PDF exported (${canvases.length} page${canvases.length > 1 ? 's' : ''}).`, {
+            type: 'success',
+          });
+        }
+      }
+    } else {
+      const type = mode.startsWith('png') ? 'png' : 'jpg';
+      const mime = type === 'png' ? 'image/png' : 'image/jpeg';
+      const currentOnly = mode.endsWith('-current');
+      let wrappers = allPages;
+      if (currentOnly) {
+        const index = Math.min(
+          allPages.length - 1,
+          Math.max(0, (state.currentPageNumber || 1) - 1),
+        );
+        wrappers = [allPages[index]];
+      }
+      const canvases = await capturePages(wrappers);
+      for (let i = 0; i < canvases.length; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const blob = await canvasToBlob(canvases[i], mime, 0.95);
+        const suffix = wrappers.length > 1 ? `-page-${(currentOnly ? allPages.indexOf(wrappers[0]) : i) + 1}` : '';
+        downloadBlob(blob, `${base}${suffix}.${type}`);
+        if (i < canvases.length - 1) {
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((resolve) => window.setTimeout(resolve, 320));
+        }
+      }
+      showToast(
+        `${type.toUpperCase()} exported (${canvases.length} page${canvases.length > 1 ? 's' : ''}).`,
+        { type: 'success' },
+      );
+    }
+  } catch (error) {
+    console.error('Export failed.', error);
+    setFileError('The export could not be completed. Please try again.');
+    showToast('Export failed. Please try again.', { type: 'error' });
+  } finally {
+    endCapture(scrollState);
+    button.disabled = false;
+    if (label) label.textContent = DEFAULT_LABEL;
+  }
+}
+
+if (els.exportPdf) {
+  if (!els.exportPdf.querySelector('.export-label')) {
+    els.exportPdf.textContent = DEFAULT_LABEL;
+  }
+  els.exportPdf.setAttribute('aria-haspopup', 'menu');
+  els.exportPdf.setAttribute('aria-expanded', 'false');
+  els.exportPdf.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!els.exportMenu) {
+      return;
+    }
+    const isHidden = els.exportMenu.classList.contains('hidden');
+    const hasDocument = els.canvasContainer.querySelector('.pdf-page-wrapper');
+    if (!hasDocument) {
+      setFileError('Upload a document before exporting.');
+      return;
+    }
+    setMenuOpen(isHidden);
+  });
+}
+
+if (els.exportMenu) {
+  els.exportMenu.addEventListener('click', (event) => {
+    const option = event.target.closest('[data-export]');
+    if (!option) return;
+    event.preventDefault();
+    event.stopPropagation();
+    runExport(option.dataset.export);
+  });
+  document.addEventListener('click', (event) => {
+    if (!els.exportMenu || els.exportMenu.classList.contains('hidden')) return;
+    if (event.target.closest('#exportMenu, #exportPdf')) return;
+    setMenuOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setMenuOpen(false);
+  });
+}

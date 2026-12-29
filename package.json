@@ -1,9 +1,9 @@
 {
   "name": "bypass-ticket",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Bypass Document Studio — annotate PDFs and images and export them as A4 PDFs (web + Capacitor Android).",
+  "description": "Bypass Document Studio — annotate PDFs and images, detect invoice fields, and export clean PDFs/images (web + Capacitor Android).",
   "scripts": {
     "start": "node scripts/serve.mjs",
     "dev": "node scripts/serve.mjs",

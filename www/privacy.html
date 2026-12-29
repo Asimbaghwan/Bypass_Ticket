@@ -31,7 +31,7 @@
       <article class="login-card rounded-[26px] border border-white/[.09] px-6 py-8 sm:px-10 sm:py-10">
         <p class="text-[11px] font-semibold uppercase tracking-[.14em] text-violet-300">Legal</p>
         <h1 class="brand-font mt-2 text-3xl font-bold tracking-[-.04em] sm:text-4xl">Privacy Policy</h1>
-        <p class="mt-2 text-xs text-slate-500">Effective date: December 22, 2026</p>
+        <p class="mt-2 text-xs text-slate-500">Effective date: December 29, 2026</p>
 
         <div class="mt-8 space-y-7 text-sm leading-7 text-slate-300">
           <section>
@@ -72,11 +72,14 @@
 
             <h3 class="mt-5 font-semibold text-slate-100">Documents, annotations, and exported files</h3>
             <p class="mt-2">
-              Files you upload (PDF, PNG, or JPG), the annotations you add, and the PDFs you export are processed
-              entirely on your device using JavaScript running in your browser. Your files are never uploaded to
-              us or to any server operated by us. OCR runs locally in your browser using Tesseract.js; PDF
-              rendering uses pdf.js; PDF export uses html2pdf.js. Document content is not saved by the app
-              after you sign out, navigate away, or close the tab.
+              Files you upload (PDF, PNG, or JPG), the annotations, signatures, and redactions you add, and the
+              files you export are processed entirely on your device using JavaScript running in your browser.
+              Your files are never uploaded to us or to any server operated by us. OCR runs locally in your
+              browser using Tesseract.js (English and Hindi language data are bundled); PDF rendering uses
+              pdf.js; PDF/image export uses html2canvas and jsPDF. To help you resume work, the current document
+              and its annotations (and recent projects, up to 12) are autosaved only in your browser's local
+              IndexedDB storage on this device. You can delete any saved project from the Projects panel, and
+              signing out or clearing site data removes the profile and workspace state.
             </p>
 
             <h3 class="mt-5 font-semibold text-slate-100">Technical and hosting information</h3>
@@ -84,10 +87,12 @@
               The app is served as a static website via GitHub Pages. GitHub may process standard technical
               information such as IP addresses, browser type, and request timestamps in accordance with
               <a class="text-violet-200 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-100" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub's Privacy Statement</a>.
-              The app also loads open-source libraries and fonts from third-party content delivery networks
-              (Google Fonts, cdnjs, jsDelivr, and Google Identity Services from accounts.google.com). Those
-              providers receive standard web request data (such as IP address and user agent) when their
-              resources are loaded, subject to their own privacy policies.
+              The app bundles its open-source libraries and fonts locally, so the editor works offline after
+              the first visit. External requests are limited to Google Identity Services
+              (accounts.google.com) for sign-in and, only if you select an OCR language other than English or
+              Hindi, the Tesseract language-data host (tessdata.projectnaptha.com). Those providers receive
+              standard web request data (such as IP address and user agent) when their resources are loaded,
+              subject to their own privacy policies.
             </p>
           </section>
 
@@ -105,8 +110,10 @@
           <section>
             <h2 class="brand-font text-lg font-bold text-white">3. Storage and retention</h2>
             <p class="mt-2">
-              The signed-in profile is kept only in your own browser/app storage until you sign out or clear
-              site data. Uploaded documents and annotations exist only in memory while the page is open. We do
+              The signed-in profile, theme choice, and custom stamps are kept only in your own browser/app
+              storage until you sign out or clear site data. Uploaded documents and annotations are kept in
+              memory while the page is open and autosaved into your browser's local IndexedDB (recent projects)
+              so you can resume them; you can delete saved projects at any time from the Projects panel. We do
               not retain copies on any server.
             </p>
           </section>
@@ -115,7 +122,7 @@
             <h2 class="brand-font text-lg font-bold text-white">4. Your choices</h2>
             <ul class="mt-2 list-disc space-y-1 pl-5 marker:text-violet-300">
               <li>Sign out at any time to clear your saved profile from the device.</li>
-              <li>Clear your browser's site data to remove the locally stored profile and any cached files.</li>
+              <li>Delete autosaved projects from the Projects panel, or clear your browser's site data to remove the locally stored profile, projects, and cached files.</li>
               <li>Revoke the app's access to your Google account from your Google Account security settings.</li>
             </ul>
           </section>

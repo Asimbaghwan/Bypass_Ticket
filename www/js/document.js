@@ -1,8 +1,11 @@
+import { emit } from './bus.js';
 import { PDF_PAGE_WIDTH } from './config.js';
 import { els } from './dom.js';
 import { pdfTextLayouts, state } from './state.js';
+import { showToast } from './toast.js';
 import { refreshZoomLayout, resetZoom } from './zoom.js';
 
+const BUNDLED_OCR_LANGUAGES = new Set(['eng', 'hin']);
 let onDocumentCleared = null;
 
 /** Register a callback that runs whenever the current document is cleared. */
@@ -15,11 +18,16 @@ export function setFileError(message) {
   els.fileError.classList.toggle('hidden', !message);
 }
 
+export function getPageWrappers() {
+  return Array.from(els.canvasContainer.querySelectorAll('.pdf-page-wrapper'));
+}
+
 function stopOcrWorker() {
   state.ocrWorkerGeneration += 1;
   const previousOcrWorker = state.ocrWorker;
   state.ocrWorker = null;
   state.ocrWorkerPromise = null;
+  state.ocrWorkerLanguage = null;
   if (previousOcrWorker) {
     previousOcrWorker.terminate().catch((error) => {
       console.error('Unable to stop the document OCR worker.', error);
@@ -35,12 +43,19 @@ export function clearDocument() {
   }
   els.canvasContainer.replaceChildren();
   els.canvasContainer.classList.remove('exporting');
+  state.currentFile = null;
+  state.documentName = '';
+  state.documentType = '';
+  state.documentId = null;
+  state.currentPageNumber = 1;
   if (typeof onDocumentCleared === 'function') onDocumentCleared();
   els.exportPdf.disabled = true;
-  els.annotationToolbar.classList.add('hidden');
+  if (els.annotationToolbar) els.annotationToolbar.classList.add('hidden');
   els.backToUpload.classList.add('hidden');
   els.documentWorkspace.classList.add('hidden');
+  if (els.exportMenu) els.exportMenu.classList.add('hidden');
   resetZoom();
+  emit('doc:cleared');
 }
 
 export function resetWorkspace() {
@@ -58,10 +73,11 @@ function showDocument(file) {
   els.exportPdf.disabled = false;
   els.fileName.textContent = file.name;
   setFileError('');
+  document.title = `${file.name} — Bypass Studio`;
   refreshZoomLayout();
 }
 
-function createPageWrapper(pageNumber, width, height, { isPdf = false } = {}) {
+function createPageWrapper(container, pageNumber, width, height, { isPdf = false } = {}) {
   const pageWrapper = document.createElement('div');
   pageWrapper.className = 'pdf-page-wrapper relative bg-white shadow-2xl mb-8 mx-auto';
   pageWrapper.style.width = `${PDF_PAGE_WIDTH}px`;
@@ -79,7 +95,7 @@ function createPageWrapper(pageNumber, width, height, { isPdf = false } = {}) {
   const annotationLayer = document.createElement('div');
   annotationLayer.className = 'annotation-layer';
   pageWrapper.append(source, annotationLayer);
-  els.canvasContainer.appendChild(pageWrapper);
+  container.appendChild(pageWrapper);
   return { pageWrapper, source, annotationLayer };
 }
 
@@ -95,16 +111,179 @@ export function getDocumentSource(pageWrapper) {
   return null;
 }
 
-export function initializeOcrWorker() {
-  if (state.ocrWorkerPromise) return state.ocrWorkerPromise;
+export function disposeRenderedUrls(container) {
+  if (!container || !Array.isArray(container._bypassObjectUrls)) return;
+  container._bypassObjectUrls.forEach((url) => {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      /* ignore */
+    }
+  });
+  container._bypassObjectUrls = [];
+}
+
+export async function renderFilePages(
+  file,
+  container,
+  { registerLayouts = true, trackObjectUrl = false, onProgress = null } = {},
+) {
+  const extension = (file.name || '').split('.').pop().toLowerCase();
+  const isPdf = file.type === 'application/pdf' || extension === 'pdf';
+  const isImage =
+    file.type === 'image/png' ||
+    file.type === 'image/jpeg' ||
+    ['png', 'jpg', 'jpeg'].includes(extension);
+  if (!isPdf && !isImage) {
+    throw new Error('Choose a PDF, PNG, or JPG file to begin.');
+  }
+
+  let pageCount = 0;
+  if (isPdf) {
+    if (!window.pdfjsLib) {
+      throw new Error('The PDF renderer did not load. Reload the app and try again.');
+    }
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+      './vendor/pdfjs/pdf.worker.min.js',
+      document.baseURI,
+    ).href;
+    const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    container.replaceChildren();
+    try {
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        const page = await pdf.getPage(pageNumber);
+        const originalViewport = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({
+          scale: PDF_PAGE_WIDTH / originalViewport.width,
+        });
+        const textContent = await page.getTextContent();
+        const { pageWrapper, source: pageCanvas } = createPageWrapper(
+          container,
+          pageNumber,
+          viewport.width,
+          viewport.height,
+          { isPdf: true },
+        );
+        if (registerLayouts) {
+          pdfTextLayouts.set(pageWrapper, {
+            items: textContent.items,
+            styles: textContent.styles,
+            pageHeight: originalViewport.height,
+            scale: viewport.width / originalViewport.width,
+          });
+        }
+        const resolution = 2;
+        pageCanvas.width = Math.ceil(viewport.width * resolution);
+        pageCanvas.height = Math.ceil(viewport.height * resolution);
+        await page.render({
+          canvasContext: pageCanvas.getContext('2d'),
+          viewport,
+          transform: [resolution, 0, 0, resolution, 0, 0],
+        }).promise;
+        page.cleanup();
+        pageWrapper.dataset.rendered = 'true';
+        pageCount = pageNumber;
+        if (typeof onProgress === 'function') {
+          try {
+            onProgress({ page: pageNumber, total: pdf.numPages });
+          } catch {
+            /* ignore progress callback errors */
+          }
+        }
+      }
+    } finally {
+      await pdf.destroy();
+    }
+  } else {
+    const imageUrl = URL.createObjectURL(file);
+    if (trackObjectUrl) {
+      state.imageObjectUrl = imageUrl;
+    } else {
+      container._bypassObjectUrls = [...(container._bypassObjectUrls || []), imageUrl];
+    }
+    const image = new Image();
+    image.src = imageUrl;
+    await image.decode();
+    const { pageWrapper, source: pageImage } = createPageWrapper(
+      container,
+      1,
+      image.naturalWidth,
+      image.naturalHeight,
+      { isPdf: false },
+    );
+    pageImage.src = imageUrl;
+    await pageImage.decode().catch(() => {});
+    pageWrapper.dataset.rendered = 'true';
+    pageCount = 1;
+    if (typeof onProgress === 'function') {
+      try {
+        onProgress({ page: 1, total: 1 });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  return { pageCount, isPdf };
+}
+
+export async function loadDocument(file, options = {}) {
+  if (!file) return false;
+  try {
+    clearDocument();
+    setFileError('Loading your document…');
+    state.currentFile = file;
+    state.documentName = file.name || 'document';
+    state.documentType = file.type || '';
+    state.documentId = options.projectId || state.newId();
+    const result = await renderFilePages(file, els.canvasContainer, {
+      registerLayouts: true,
+      trackObjectUrl: true,
+    });
+    showDocument(file);
+    initializeOcrWorker(state.ocrLanguage);
+    emit('doc:loaded', {
+      pageCount: result.pageCount,
+      isPdf: result.isPdf,
+      projectId: options.projectId || null,
+    });
+    return true;
+  } catch (error) {
+    console.error('Unable to load the selected document.', error);
+    clearDocument();
+    setFileError(error.message || 'This file could not be opened. Try another PDF, PNG, or JPG.');
+    els.uploadZone.classList.remove('hidden');
+    return false;
+  }
+}
+
+export function initializeOcrWorker(language = state.ocrLanguage) {
+  const lang = language || 'eng';
+  if (state.ocrWorkerPromise && state.ocrWorkerLanguage === lang) {
+    return state.ocrWorkerPromise;
+  }
+  if (state.ocrWorkerLanguage && state.ocrWorkerLanguage !== lang) {
+    stopOcrWorker();
+  }
+  state.ocrLanguage = lang;
   if (!window.Tesseract || typeof window.Tesseract.createWorker !== 'function') {
-    console.error('Tesseract.js did not load. Annotations will use the default font size.');
+    console.error('Tesseract.js did not load. OCR is unavailable; text will use default size.');
     return Promise.resolve(null);
   }
 
   const generation = state.ocrWorkerGeneration;
+  const base = document.baseURI;
+  const bundled = BUNDLED_OCR_LANGUAGES.has(lang);
+  const options = {
+    workerPath: new URL('./vendor/tesseract/worker.min.js', base).href,
+    corePath: new URL('./vendor/tesseract/', base).href,
+    langPath: bundled
+      ? new URL('./vendor/tesseract/lang', base).href
+      : 'https://tessdata.projectnaptha.com/4.0.0_fast',
+    workerBlobURL: false,
+  };
+  state.ocrWorkerLanguage = lang;
   const initialization = Promise.resolve()
-    .then(() => window.Tesseract.createWorker('eng', 1))
+    .then(() => window.Tesseract.createWorker(lang, 1, options))
     .then(async (worker) => {
       if (generation !== state.ocrWorkerGeneration) {
         await worker.terminate();
@@ -114,93 +293,18 @@ export function initializeOcrWorker() {
       return worker;
     })
     .catch((error) => {
-      if (generation === state.ocrWorkerGeneration) state.ocrWorkerPromise = null;
+      if (generation === state.ocrWorkerGeneration) {
+        state.ocrWorkerPromise = null;
+        state.ocrWorkerLanguage = null;
+      }
       console.error('Unable to initialize the document OCR worker.', error);
+      showToast('OCR language could not load. Check your connection or pick a bundled language.', {
+        type: 'error',
+      });
       return null;
     });
   state.ocrWorkerPromise = initialization;
   return initialization;
-}
-
-export async function loadDocument(file) {
-  if (!file) return;
-  const extension = file.name.split('.').pop().toLowerCase();
-  const isPdf = file.type === 'application/pdf' || extension === 'pdf';
-  const isImage =
-    file.type === 'image/png' ||
-    file.type === 'image/jpeg' ||
-    ['png', 'jpg', 'jpeg'].includes(extension);
-  if (!isPdf && !isImage) {
-    setFileError('Choose a PDF, PNG, or JPG file to begin.');
-    return;
-  }
-
-  clearDocument();
-  setFileError('Loading your document…');
-  try {
-    if (isPdf) {
-      if (!window.pdfjsLib) {
-        throw new Error('The PDF renderer did not load. Check your connection and try again.');
-      }
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-      els.canvasContainer.replaceChildren();
-      try {
-        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-          const page = await pdf.getPage(pageNumber);
-          const originalViewport = page.getViewport({ scale: 1 });
-          const viewport = page.getViewport({
-            scale: PDF_PAGE_WIDTH / originalViewport.width,
-          });
-          const textContent = await page.getTextContent();
-          const { pageWrapper, source: pageCanvas } = createPageWrapper(
-            pageNumber,
-            viewport.width,
-            viewport.height,
-            { isPdf: true },
-          );
-          pdfTextLayouts.set(pageWrapper, {
-            items: textContent.items,
-            styles: textContent.styles,
-            pageHeight: originalViewport.height,
-            scale: viewport.width / originalViewport.width,
-          });
-          const resolution = 2;
-          pageCanvas.width = Math.ceil(viewport.width * resolution);
-          pageCanvas.height = Math.ceil(viewport.height * resolution);
-          await page.render({
-            canvasContext: pageCanvas.getContext('2d'),
-            viewport,
-            transform: [resolution, 0, 0, resolution, 0, 0],
-          }).promise;
-          page.cleanup();
-          pageWrapper.dataset.rendered = 'true';
-        }
-      } finally {
-        await pdf.destroy();
-      }
-    } else {
-      state.imageObjectUrl = URL.createObjectURL(file);
-      const image = new Image();
-      image.src = state.imageObjectUrl;
-      await image.decode();
-      const { pageWrapper, source: pageImage } = createPageWrapper(
-        1,
-        image.naturalWidth,
-        image.naturalHeight,
-      );
-      pageImage.src = state.imageObjectUrl;
-      pageWrapper.dataset.rendered = 'true';
-    }
-    showDocument(file);
-    initializeOcrWorker();
-  } catch (error) {
-    console.error('Unable to load the selected document.', error);
-    clearDocument();
-    setFileError(error.message || 'This file could not be opened. Try another PDF, PNG, or JPG.');
-    els.uploadZone.classList.remove('hidden');
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -232,3 +336,18 @@ els.fileInput.addEventListener('change', (event) => {
 });
 els.uploadZone.addEventListener('drop', (event) => loadDocument(event.dataTransfer.files[0]));
 els.backToUpload.addEventListener('click', () => resetWorkspace());
+
+if (els.ocrLanguage) {
+  els.ocrLanguage.addEventListener('change', async (event) => {
+    const language = event.target.value || 'eng';
+    stopOcrWorker();
+    state.ocrLanguage = language;
+    state.ocrWorkerPromise = null;
+    const worker = await initializeOcrWorker(language);
+    if (worker) {
+      const rawLabel = event.target.options[event.target.selectedIndex]?.textContent || language;
+      const label = rawLabel.replace(/^OCR:\s*/i, '').replace(/\s*\(.*\)\s*$/, '').trim() || language;
+      showToast(`OCR language set to ${label}.`, { duration: 1800 });
+    }
+  });
+}
