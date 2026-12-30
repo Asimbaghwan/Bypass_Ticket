@@ -1,24 +1,39 @@
-# Bypass Ticket — Bypass Document Studio
+# Bypass Document Studio — offline PDF & image annotator
 
-**Annotate PDFs and images in your browser or as an app — with smart word-matched text, shapes, signatures, redactions, invoice-field detection, batch export and offline support.**
+**Annotate PDFs and images privately on your device — with OCR word-matching, signatures, redactions, invoice-field detection, batch export and clean PDF/image export.** Works in the browser/PWA and as a desktop, Android or iOS app. *(Project name: **Bypass Ticket**.)*
 
 - **Live website / PWA:** https://asimbaghwan.github.io/Bypass_Ticket/
+- **Demo (no account needed):** open the live site and click **Try demo — no sign-in**
 - **Repository:** https://github.com/Asimbaghwan/Bypass_Ticket
 - **Downloads:** https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest
+- **License:** [MIT](LICENSE)
 - **Author:** [Md Asim Baghwan](https://github.com/Asimbaghwan)
 
 [![Live site](https://img.shields.io/badge/live-asimbaghwan.github.io%2FBypass__Ticket-6d5dfc?style=for-the-badge&logo=githubpages&logoColor=white)](https://asimbaghwan.github.io/Bypass_Ticket/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
 [![Web / PWA](https://img.shields.io/badge/web%20%2F%20PWA-HTML%20%2B%20CSS%20%2B%20JavaScript-f7df1e?style=for-the-badge&logo=pwa&logoColor=black)](https://asimbaghwan.github.io/Bypass_Ticket/)
 [![Desktop](https://img.shields.io/badge/desktop-Electron-47848f?style=for-the-badge&logo=electron&logoColor=white)](#desktop-apps)
 [![Android](https://img.shields.io/badge/android-Capacitor%206-3ddc84?style=for-the-badge&logo=android&logoColor=white)](#android-app)
 [![iOS](https://img.shields.io/badge/iOS-Capacitor%206%20%2F%20PWA-000000?style=for-the-badge&logo=apple&logoColor=white)](#ios)
 
+![Demo: click a word, annotation snaps to it, and export a PDF](docs/screenshots/demo.gif)
+
+> **Try it in 30 seconds:** open the [live app](https://asimbaghwan.github.io/Bypass_Ticket/), click
+> **Try demo — no sign-in**, upload a PDF or PNG/JPG, click a word on the page to snap an editable
+> annotation to it, then choose **Export → PDF**. No Google account is required for demo mode.
+
+### Screenshots
+
+| Landing / demo entry | Editor with word-matched annotation |
+|---|---|
+| ![Landing page with Try demo](docs/screenshots/landing.png) | ![Editor with an annotation snapped to a PDF word](docs/screenshots/editor.png) |
+
 ---
 
 ## About this project
 
-**Bypass Ticket — Bypass Document Studio** is a client-side document annotation app built with plain
-HTML, CSS, JavaScript and Tailwind CSS. The same codebase ships everywhere:
+**Bypass Document Studio** (repo: **Bypass Ticket**) is a client-side PDF/image annotation app built with
+plain HTML, CSS, JavaScript and Tailwind CSS. The same codebase ships everywhere:
 
 - **Web + PWA** on GitHub Pages — installable as a full-screen app with offline support.
 - **Desktop apps** for **Windows, macOS and Linux**, packaged with Electron (unsigned builds).
@@ -36,9 +51,12 @@ export as A4/Letter PDFs (portrait/landscape), PNG/JPG, print, or share. Core li
 English/Hindi OCR data are bundled locally so the editor keeps working offline after the first visit.
 Everything happens on your device — your files never leave it.
 
-Access requires **Sign in with Google** (web via Google Identity Services, Android/iOS via the Capacitor
-Google Auth plugin, desktop via Google Identity Services inside the Electron shell). After the OAuth app
-is published to production, any Google account can sign in.
+**No account is required to try it.** Click **Try demo — no sign-in** on the landing screen to open the
+full editor locally without Google. Google sign-in is optional (web via Google Identity Services,
+Android/iOS via the Capacitor Google Auth plugin, desktop via Google Identity Services inside the
+Electron shell). If Google shows **"Google hasn't verified this app"**, choose
+**Advanced → Continue** or use demo mode. The app requests only basic `openid`, `email`, `profile` scopes
+and has no backend; see [Google Sign-In setup](#google-sign-in-setup).
 
 ---
 
@@ -50,7 +68,7 @@ is published to production, any Google account can sign in.
    highlighted, and the guide hides itself inside native/desktop apps or when already installed.
 2. **PWA install prompt** — captures `beforeinstallprompt`, shows a one-tap **Install app on this device**
    button when the browser offers it, listens for `appinstalled`, and detects standalone / iOS Safari /
-   native shells. The service worker version is bumped to `bypass-v7` (53 precached entries).
+   native shells. The service worker version is bumped to `bypass-v8` (51 precached entries).
 3. **Electron desktop apps** — Windows `.exe`, macOS `.dmg` (Apple Silicon + Intel) and Linux AppImage /
    `.deb`. The shell serves the bundled `www/` folder on `http://localhost:5173` (an authorized Google
    OAuth origin), hides the `Electron/` user-agent token so Google sign-in works, keeps Google popups in a
@@ -60,10 +78,14 @@ is published to production, any Google account can sign in.
    Google sign-in handling (shows setup guidance instead of crashing when the iOS client ID is still a
    placeholder).
 5. **Desktop + iOS CI workflows** — `build-desktop.yml` builds installers on Windows/macOS/Linux runners
-   and attaches them to the GitHub release; `build-ios.yml` builds the unsigned IPA on a macOS runner.
-   No paid developer accounts or code-signing certificates are required.
+   and attaches them to the GitHub release; `build-ios.yml` builds the unsigned IPA on a macOS runner;
+   `build-android.yml` builds a debug APK. No paid developer accounts or code-signing certificates are
+   required.
 6. **Cross-platform docs and version bump** — README, packages, Android (`versionCode 5`,
    `versionName "1.2.0"`), iOS and desktop metadata are aligned on **v1.2.0**.
+7. **Open source + instant demo** — the project is MIT-licensed (`LICENSE`, `CONTRIBUTING.md`), and the
+   landing screen offers **Try demo — no sign-in** so anyone can use the full editor without an OAuth
+   account.
 
 ---
 
@@ -121,16 +143,17 @@ is published to production, any Google account can sign in.
 - **One codebase, five platforms** — web/PWA, Windows/macOS/Linux desktop, Android, and iOS (PWA or
   native scaffold), all built from the same ES modules in `www/`.
 - **Clean modular codebase** — small ES modules, compiled Tailwind CSS, a zero-dependency Node dev
-  server, VS Code tasks, and GitHub Actions for Pages, desktop and iOS builds.
+  server, VS Code tasks, and GitHub Actions for Pages, desktop, Android and iOS builds.
 
 ---
 
 ## How it works
 
-1. **Sign in** — Google Identity Services (web and Electron desktop) returns an ID token (JWT). The app
-   decodes the basic profile (name, email, picture) for display and stores it in `localStorage` under
-   `bypass-profile-v1`. On Android and iOS, the Capacitor Google Auth plugin performs native sign-in and
-   returns the same ID token.
+1. **Start instantly** — click **Try demo — no sign-in** to open the full editor locally, or optionally
+   use **Continue with Google**. Google Identity Services (web and Electron desktop) returns an ID token
+   (JWT); the app decodes the basic profile (name, email, picture) for display and stores it in
+   `localStorage` under `bypass-profile-v1`. On Android and iOS, the Capacitor Google Auth plugin performs
+   native sign-in and returns the same ID token.
 2. **Upload** — pick a PDF or image. PDFs render page-by-page with pdf.js (text layout kept for word
    matching); images display directly and are OCR-indexed.
 3. **Annotate** — click to place text (word-snapped on PDF or OCR on images); choose shape/whiteout/redact
@@ -143,7 +166,8 @@ is published to production, any Google account can sign in.
 6. **Export** — choose an output from the Export menu. Pages are captured with html2canvas at scale 2
    while zoom/selection styling is temporarily neutralised, then assembled with jsPDF (PDF), downloaded
    as image files, or sent to the browser/desktop print dialog.
-7. **Sign out** — clears the saved profile, resets the workspace, removes annotations, and stops OCR.
+7. **Exit demo / sign out** — clears the saved profile or demo flag, resets the workspace, removes
+   annotations, and stops OCR.
 
 ### Architecture
 
@@ -201,17 +225,21 @@ android/ (Capacitor 6 Android project)
 .github/workflows/
  ├─ deploy-pages.yml       GitHub Pages deployment from main
  ├─ build-desktop.yml      Desktop installers on Windows/macOS/Linux + release attach
+ ├─ build-android.yml      Debug APK build + release attach
  └─ build-ios.yml          Unsigned iOS IPA on macOS + release attach
 build/                     electron-builder icons (icon.ico, icon.icns, icon.png, icons/)
+docs/screenshots/          README GIF and screenshots
 scripts/                   make-desktop-icons.ps1, serve.mjs, and local verification helpers
+LICENSE                    MIT License
+CONTRIBUTING.md            contribution guide, local dev, good first issues
 ```
 
 ---
 
 ## Quick start (local development)
 
-**Requirements:** Node.js 18+. No internet connection is required at runtime (except Google sign-in and
-non-bundled OCR languages).
+**Requirements:** Node.js 18+. No internet connection is required at runtime (except optional Google
+sign-in and non-bundled OCR languages).
 
 ```bash
 git clone https://github.com/Asimbaghwan/Bypass_Ticket.git
@@ -221,7 +249,8 @@ npm run build:css    # optional: CSS is pre-built and committed
 npm start            # serves www at http://localhost:5173
 ```
 
-Open **http://localhost:5173/**. Use `npm start -- 5174` to run on another port.
+Open **http://localhost:5173/** and click **Try demo — no sign-in** (or use Google sign-in). Use
+`npm start -- 5174` to run on another port.
 
 > The service worker is skipped on `localhost` during development so code changes are never stale. To
 > test offline mode locally, open `http://localhost:5173/?sw=1` once, then go offline and reload.
@@ -279,21 +308,29 @@ works offline after the first visit. The service worker is skipped on `localhost
 ### iPhone & iPad
 
 The simplest free path: open the site in **Safari**, tap **Share → Add to Home Screen → Add**. It opens
-full-screen, works offline, and signs in with Google on the website without needing an extra OAuth
-client. A native iOS build is also available as a scaffold (below).
+full-screen, works offline, and supports optional Google sign-in on the website without needing an extra
+OAuth client; demo mode works without an account. A native iOS build is also available as a scaffold
+(below).
 
 ### Android
 
 - **PWA:** open the site in Chrome and tap the browser's install prompt or **Install app**.
 - **APK:** download the latest Android APK from
   [GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest), allow
-  "Install unknown apps" when prompted, and sign in with Google.
+  "Install unknown apps" when prompted, then use **Try demo — no sign-in** or optionally sign in with
+  Google.
+
+Release installers are built in CI and attached to the release. If an asset is missing or you prefer to
+build from source, use the local commands in [Quick start](#quick-start-local-development) and
+[Deployment & CI](#deployment--ci).
 
 ### Desktop apps
 
 Download the latest unsigned installer for your system from
-[GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest). Asset names include the
-release version:
+[GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest). CI builds these assets
+from the tagged source in `.github/workflows/build-desktop.yml` and attaches them to the release; if an
+asset is unavailable, run that workflow with the release tag or build locally with
+`npm run desktop:build:<platform>`. Asset names include the release version:
 
 | Platform | Asset |
 |---|---|
@@ -364,6 +401,12 @@ client ID (the part before `.apps.googleusercontent.com`, reversed) into both `I
 ---
 
 ## Google Sign-In setup
+
+**Google sign-in is optional.** The landing screen always offers **Try demo — no sign-in**, which opens
+the complete local editor with no Google account and no backend. Use Google sign-in only if you want
+your name/avatar shown in the top bar. If Google displays **"Google hasn't verified this app"**, click
+**Advanced → Go to Bypass Ticket (unsafe) → Continue**, or go back and choose demo mode. The app uses only
+the basic `openid`, `email` and `profile` scopes, so Google verification is not required for signing in.
 
 The web client ID is configured in `www/js/config.js`:
 
@@ -443,6 +486,16 @@ gh workflow run build-desktop.yml --repo Asimbaghwan/Bypass_Ticket --ref main -f
 - `CSC_IDENTITY_AUTO_DISCOVERY=false` plus the `mac.identity: "-"` (ad-hoc) config keep every build
   unsigned; no Apple or Windows certificates are needed.
 
+### Android builds (`.github/workflows/build-android.yml`)
+
+Runs on `ubuntu-latest`: installs Node.js, Java 17 and npm dependencies, runs `npm run build:css`,
+syncs Capacitor (`npx cap sync android`), builds the debug APK with Gradle, uploads it as an artifact
+and attaches `Bypass-Ticket-v<version>.apk` to the release when given a tag:
+
+```bash
+gh workflow run build-android.yml --repo Asimbaghwan/Bypass_Ticket --ref main -f tag=v1.2.0
+```
+
 ### iOS builds (`.github/workflows/build-ios.yml`)
 
 Runs on `macos-latest`: ensures CocoaPods, `npm ci`, `npx cap sync ios`, builds with code signing
@@ -455,16 +508,21 @@ gh workflow run build-ios.yml --repo Asimbaghwan/Bypass_Ticket --ref main -f tag
 
 ### Release assets (latest release)
 
+CI builds every asset below and attaches it to the tagged GitHub Release (or the existing tag passed to
+`workflow_dispatch`). The `releases/latest` page is therefore the supported download entry point.
+
 | Asset | Built by |
 |---|---|
-| `Bypass-Ticket-v<version>.apk` | Local Gradle debug build (attached manually to the release) |
+| `Bypass-Ticket-v<version>.apk` | `build-android.yml` (Ubuntu runner) |
 | `Bypass-Ticket-<version>-win-x64.exe` | `build-desktop.yml` (Windows runner) |
 | `Bypass-Ticket-<version>-mac-arm64.dmg` / `-mac-x64.dmg` | `build-desktop.yml` (macOS runner) |
 | `Bypass-Ticket-<version>-linux-x64.AppImage` / `.deb` | `build-desktop.yml` (Linux runner) |
 | `Bypass-Ticket-<version>-ios-unsigned.ipa` | `build-ios.yml` (macOS runner) |
 
-The in-app install guide links to the latest GitHub Release page (`releases/latest`) rather than
-version-specific asset URLs, so users always see the newest available build.
+If a release asset is ever missing, run the matching workflow above with `-f tag=v<version>`, or build
+locally from source (all commands are in this README). The in-app install guide links to the latest
+GitHub Release page (`releases/latest`) rather than version-specific asset URLs, so users always see the
+newest available build.
 
 ---
 
@@ -475,10 +533,11 @@ version-specific asset URLs, so users always see the newest available build.
 Download the latest debug build from
 [GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest).
 
-Install it on any Android phone (allow "Install unknown apps" when prompted) and sign in with Google.
-Native sign-in uses the Capacitor Google Auth plugin through the bridge's `nativePromise()` API; the
-Android OAuth client must exist in the same Google Cloud project with package
-`com.asimbaghwan.bypassticket` and the debug keystore SHA-1 below.
+Install it on any Android phone (allow "Install unknown apps" when prompted), then choose
+**Try demo — no sign-in** or sign in with Google. Google sign-in is optional; native sign-in uses the
+Capacitor Google Auth plugin through the bridge's `nativePromise()` API. The Android OAuth client must
+exist in the same Google Cloud project with package `com.asimbaghwan.bypassticket` and the debug
+keystore SHA-1 below.
 
 ```bash
 npm run build:css        # rebuild compiled CSS after style/class changes
@@ -515,7 +574,7 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
 | Android | Capacitor 6, Gradle |
 | iOS | Capacitor 6, CocoaPods, Xcode (unsigned CI build) |
 | Dev tooling | Node.js static server, Tailwind CLI, VS Code tasks |
-| Hosting / CI | GitHub Pages, GitHub Actions (desktop + iOS workflows) |
+| Hosting / CI | GitHub Pages, GitHub Actions (desktop, Android + iOS workflows) |
 
 ---
 
@@ -525,8 +584,9 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
   server. The Electron desktop app runs a loopback-only static server (127.0.0.1) for the bundled files.
 - Projects autosave only in the local IndexedDB on your device; delete them anytime in the Projects panel
   or clear site data.
-- The signed-in profile (`bypass-profile-v1`), theme (`bypass-theme`) and custom stamps
-  (`bypass-presets-v1`) live in `localStorage`; signing out clears the profile and workspace state.
+- The signed-in profile (`bypass-profile-v1`) or demo flag (`bypass-demo-mode-v1`), theme
+  (`bypass-theme`) and custom stamps (`bypass-presets-v1`) live in `localStorage`; exiting clears the
+  profile/demo flag and workspace state.
 - The Google ID token is decoded client-side only to display the signed-in profile. A production app
   with sensitive server-side data should verify the token on a backend.
 - Core libraries, fonts and OCR data are served locally; external requests are limited to Google
@@ -549,8 +609,15 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
   available memory.
 - The app is not intended for forging or altering official/legal documents; always review exported
   files before sharing.
-- Google sign-in requires the configured OAuth origins to have propagated; there is no demo mode.
+- Google sign-in requires the configured OAuth origins to have propagated; demo mode works without
+  Google, and signing in is never required to use the editor.
 
 ---
+
+## License
+
+[MIT](LICENSE) © 2026 Md Asim Baghwan. Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md)
+and the [`good first issue`](https://github.com/Asimbaghwan/Bypass_Ticket/labels/good%20first%20issue)
+label.
 
 © 2026 Md Asim Baghwan · Built with HTML, Tailwind CSS, JavaScript, Electron, and Capacitor.

@@ -6,6 +6,7 @@ export const els = {
   loginScreen: byId('loginScreen'),
   buttonDiv: byId('buttonDiv'),
   nativeGoogleButton: byId('nativeGoogleSignIn'),
+  demoLoginBtn: byId('demoLoginBtn'),
   authMessage: byId('authMessage'),
 
   // Editor chrome

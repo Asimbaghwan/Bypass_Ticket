@@ -53,9 +53,11 @@
             <h2 class="brand-font text-lg font-bold text-white">1. Information we receive</h2>
             <h3 class="mt-4 font-semibold text-slate-100">Google account information</h3>
             <p class="mt-2">
-              When you choose <strong class="text-slate-100">Continue with Google</strong>, Google Identity
-              Services (web) or Google Sign-In (Android) returns an ID token containing your basic profile:
-              name, email address, and profile picture URL. We use this information only to:
+              Google sign-in is optional. When you choose <strong class="text-slate-100">Continue with Google</strong>,
+              Google Identity Services (web) or Google Sign-In (Android) returns an ID token containing your
+              basic profile: name, email address, and profile picture URL. If you choose
+              <strong class="text-slate-100">Try demo — no sign-in</strong>, no Google account or profile is used.
+              We use Google profile information only to:
             </p>
             <ul class="mt-2 list-disc space-y-1 pl-5 marker:text-violet-300">
               <li>sign you in and show your name/avatar in the app;</li>
@@ -64,7 +66,9 @@
             <p class="mt-2">
               This profile is stored locally in your browser or app storage (<code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">localStorage</code>,
               key <code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">bypass-profile-v1</code>)
-              and is removed when you sign out. It is not transmitted to us because the app has no backend server.
+              and is removed when you sign out. Demo mode stores only a local flag
+              (<code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">bypass-demo-mode-v1</code>)
+              and is cleared when you exit the demo. Neither is transmitted to us because the app has no backend server.
               The app requests only basic sign-in scopes (<code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">openid</code>,
               <code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">email</code>,
               <code class="rounded bg-black/30 px-1.5 py-0.5 text-[12px] text-violet-200">profile</code>). It does not request access to Gmail, Google Drive, Contacts, Calendar, or any other Google data.

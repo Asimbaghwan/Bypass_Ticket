@@ -1,5 +1,10 @@
 import './export.js';
-import { configureGoogleSignIn, restoreSession, signOut } from './auth.js';
+import {
+  configureGoogleSignIn,
+  restoreSession,
+  signOut,
+  startDemoSession,
+} from './auth.js';
 import { resetAnnotations } from './annotations.js';
 import './batch.js';
 import { on } from './bus.js';
@@ -23,6 +28,10 @@ els.signOut.addEventListener('click', async () => {
   resetWorkspace();
   await signOut();
 });
+
+if (els.demoLoginBtn) {
+  els.demoLoginBtn.addEventListener('click', startDemoSession);
+}
 
 // Keep the toolbar and workspace chrome in sync with document lifecycle.
 on('doc:loaded', () => {

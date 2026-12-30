@@ -1,4 +1,5 @@
 import {
+  DEMO_MODE_KEY,
   GOOGLE_WEB_CLIENT_ID,
   IOS_GOOGLE_CLIENT_ID,
   PROFILE_KEY,
@@ -25,6 +26,7 @@ function decodeJwtPayload(token) {
 function saveProfile(profile) {
   try {
     localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    localStorage.removeItem(DEMO_MODE_KEY);
   } catch (error) {
     console.warn('Unable to persist the signed-in profile.', error);
   }
@@ -33,12 +35,14 @@ function saveProfile(profile) {
 function clearSavedProfile() {
   try {
     localStorage.removeItem(PROFILE_KEY);
+    localStorage.removeItem(DEMO_MODE_KEY);
   } catch (error) {
     console.warn('Unable to clear the saved profile.', error);
   }
 }
 
 export function showEditor(profile) {
+  const isDemo = Boolean(profile && profile.demo);
   els.userAvatar.replaceChildren();
   if (profile && profile.picture) {
     const image = document.createElement('img');
@@ -47,9 +51,13 @@ export function showEditor(profile) {
     image.className = 'h-full w-full object-cover';
     els.userAvatar.appendChild(image);
   } else {
-    els.userAvatar.textContent =
-      profile && profile.name ? profile.name.trim().charAt(0).toUpperCase() : 'B';
+    els.userAvatar.textContent = isDemo
+      ? 'D'
+      : profile && profile.name
+        ? profile.name.trim().charAt(0).toUpperCase()
+        : 'B';
   }
+  if (els.signOut) els.signOut.textContent = isDemo ? 'Exit demo' : 'Sign out';
 
   els.loginScreen.classList.add('hidden');
   els.editorScreen.classList.remove('hidden');
@@ -57,13 +65,28 @@ export function showEditor(profile) {
   document.title = 'Untitled document — Bypass Studio';
 }
 
+export function startDemoSession() {
+  try {
+    localStorage.setItem(DEMO_MODE_KEY, '1');
+    localStorage.removeItem(PROFILE_KEY);
+  } catch (error) {
+    console.warn('Unable to persist demo mode.', error);
+  }
+  showEditor({ name: 'Demo', demo: true });
+}
+
 export function restoreSession() {
   try {
     const raw = localStorage.getItem(PROFILE_KEY);
-    if (!raw) return;
-    const profile = JSON.parse(raw);
-    if (profile && (profile.name || profile.email || profile.picture)) {
-      showEditor(profile);
+    if (raw) {
+      const profile = JSON.parse(raw);
+      if (profile && (profile.name || profile.email || profile.picture)) {
+        showEditor(profile);
+        return;
+      }
+    }
+    if (localStorage.getItem(DEMO_MODE_KEY) === '1') {
+      showEditor({ name: 'Demo', demo: true });
     }
   } catch (error) {
     console.warn('Unable to restore the saved session.', error);
@@ -243,6 +266,7 @@ export async function signOut() {
   window.setTimeout(() => {
     els.editorScreen.classList.add('hidden');
     els.loginScreen.classList.remove('hidden');
+    if (els.signOut) els.signOut.textContent = 'Sign out';
     document.title = 'Bypass — Document Studio';
   }, 250);
 }

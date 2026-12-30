@@ -28,6 +28,7 @@ export const IOS_GOOGLE_CLIENT_ID = 'YOUR_IOS_CLIENT_ID.apps.googleusercontent.c
 export const IOS_GOOGLE_URL_SCHEME = 'YOUR_REVERSED_IOS_CLIENT_ID';
 
 export const PROFILE_KEY = 'bypass-profile-v1';
+export const DEMO_MODE_KEY = 'bypass-demo-mode-v1';
 
 export const OCR_REGION_WIDTH = 240;
 export const OCR_REGION_HEIGHT = 100;
