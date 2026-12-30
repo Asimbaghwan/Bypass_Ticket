@@ -323,6 +323,42 @@ export function initializeOcrWorker(language = state.ocrLanguage) {
   return initialization;
 }
 
+/**
+ * Initialize transliteration for text annotation boxes based on the selected OCR language.
+ * This function sets up real-time phonetic conversion so that when a user types
+ * with a standard English keyboard, the input is automatically converted to the
+ * selected language's native script.
+ * @param {string} language - The Tesseract language code (eng, hi, ar, bn, ta, te, ur, ru, zh, es, fr, de, it, pt)
+ */
+function initTransliterationForLanguage(language) {
+  // Find all annotation text elements and text input elements in the document
+  const annotationTexts = els.canvasContainer?.querySelectorAll?.('.annotation-text') || [];
+  const annotElements = els.canvasContainer?.querySelectorAll?.('.annotation') || [];
+  
+  // Apply language direction and font to all annotation elements
+  annotElements.forEach((annEl) => {
+    applyLanguageStyle(annEl, language);
+  });
+  
+  // Initialize transliteration on annotation text elements
+  annotationTexts.forEach((textEl) => {
+    initTransliteration(textEl, language);
+    applyLanguageStyle(textEl, language);
+  });
+  
+  // Also initialize on any contenteditable elements in the workspace
+  const contentEdibles = document.querySelectorAll('.annotation-text, .doc-object, .pdf-page-wrapper');
+  contentEdibles.forEach((el) => {
+    if (el.contentEditable) {
+      initTransliteration(el, language);
+      applyLanguageStyle(el, language);
+    }
+  });
+  
+  // Store the current language for reference
+  state.ocrLanguage = language;
+}
+
 // ---------------------------------------------------------------------------
 // Upload event wiring
 // ---------------------------------------------------------------------------
@@ -369,5 +405,7 @@ if (els.ocrLanguage) {
       const label = rawLabel.replace(/^OCR:\s*/i, '').replace(/\s*\(.*\)\s*$/, '').trim() || language;
       showToast(`OCR language set to ${label}.`, { duration: 1800 });
     }
+    // Initialize transliteration for text annotation boxes with the selected language
+    initTransliterationForLanguage(language);
   });
 }

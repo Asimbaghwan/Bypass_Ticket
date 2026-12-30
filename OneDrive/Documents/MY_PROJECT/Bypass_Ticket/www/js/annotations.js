@@ -6,9 +6,10 @@ import { pdfTextLayouts, state } from './state.js';
 import { refreshZoomLayout, resetZoom } from './zoom.js';
 
 // Unicode-compatible font family supporting CJK, Arabic, Devanagari and Latin scripts
-const UNICODE_FONT_FAMILY = "Noto Sans CJK JP, Noto Sans Arabic, Noto Sans Devanagari, Arial, Helvetica, sans-serif";
+// Updated to include more Noto Sans variants for different scripts
+const UNICODE_FONT_FAMILY = "Noto Sans CJK JP, Noto Sans Arabic, Noto Sans Devanagari, Noto Sans Bengali, Noto Sans Tamil, Noto Sans Telugu, Noto Sans SC, Arial, Helvetica, sans-serif";
 
-function applyWordMetrics(annotation, word, pageWrapper, layoutWidth, layoutHeight) {
+function applyWordMetrics(annotation, word, pageWrapper, layoutWidth, layoutHeight, langCode) {
   const text = annotation.querySelector('.annotation-text');
   if (!text) return;
   annotation.style.left = `${Math.max(0, Math.min(1, word.left / layoutWidth)) * 100}%`;
@@ -21,7 +22,8 @@ function applyWordMetrics(annotation, word, pageWrapper, layoutWidth, layoutHeig
   text.style.minHeight = `${word.height}px`;
   text.style.fontSize = `${word.fontSize}px`;
   text.style.lineHeight = `${word.height}px`;
-  text.style.fontFamily = UNICODE_FONT_FAMILY;
+  // Apply language-specific font and direction
+  applyLanguageStyle(text, langCode);
   text.style.fontWeight = word.fontWeight || '400';
   text.style.fontStyle = word.fontStyle || 'normal';
   text.style.color =
@@ -86,7 +88,7 @@ function applyDetectedWord(annotation, event, bounds, pageWrapper) {
 
   const textMetricsCanvas = document.createElement('canvas');
   const textMetricsContext = textMetricsCanvas.getContext('2d');
-  const fontFamily = 'Noto Sans CJK JP, Noto Sans Arabic, Noto Sans Devanagari, Arial, Helvetica, sans-serif';
+  // Use the Unicode font family constant; pass langCode for proper font selection
   let fontSize = wordHeight;
   if (textMetricsContext) {
     textMetricsContext.font = `100px Arial`;
@@ -104,11 +106,12 @@ function applyDetectedWord(annotation, event, bounds, pageWrapper) {
       width: wordWidth,
       height: wordHeight,
       fontSize,
-      fontFamily: UNICODE_FONT_FAMILY,
+      // langCode will be picked up from state or default
     },
     pageWrapper,
     layoutWidth,
     layoutHeight,
+    state?.ocrLanguage || 'eng'
   );
   return true;
 }
