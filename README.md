@@ -4,7 +4,7 @@
 
 - **Live website / PWA:** https://asimbaghwan.github.io/Bypass_Ticket/
 - **Repository:** https://github.com/Asimbaghwan/Bypass_Ticket
-- **Downloads:** https://github.com/Asimbaghwan/Bypass_Ticket/releases
+- **Downloads:** https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest
 - **Author:** [Md Asim Baghwan](https://github.com/Asimbaghwan)
 
 [![Live site](https://img.shields.io/badge/live-asimbaghwan.github.io%2FBypass__Ticket-6d5dfc?style=for-the-badge&logo=githubpages&logoColor=white)](https://asimbaghwan.github.io/Bypass_Ticket/)
@@ -50,7 +50,7 @@ is published to production, any Google account can sign in.
    highlighted, and the guide hides itself inside native/desktop apps or when already installed.
 2. **PWA install prompt** — captures `beforeinstallprompt`, shows a one-tap **Install app on this device**
    button when the browser offers it, listens for `appinstalled`, and detects standalone / iOS Safari /
-   native shells. The service worker version is bumped to `bypass-v5` (52 precached entries).
+   native shells. The service worker version is bumped to `bypass-v7` (53 precached entries).
 3. **Electron desktop apps** — Windows `.exe`, macOS `.dmg` (Apple Silicon + Intel) and Linux AppImage /
    `.deb`. The shell serves the bundled `www/` folder on `http://localhost:5173` (an authorized Google
    OAuth origin), hides the `Electron/` user-agent token so Google sign-in works, keeps Google popups in a
@@ -285,20 +285,22 @@ client. A native iOS build is also available as a scaffold (below).
 ### Android
 
 - **PWA:** open the site in Chrome and tap the browser's install prompt or **Install app**.
-- **APK:** download `Bypass-Ticket-v1.2.0.apk` from
-  [GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases) (latest release), allow
+- **APK:** download the latest Android APK from
+  [GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest), allow
   "Install unknown apps" when prompted, and sign in with Google.
 
 ### Desktop apps
 
-Download the unsigned installer for your system from GitHub Releases (v1.2.0 assets):
+Download the latest unsigned installer for your system from
+[GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest). Asset names include the
+release version:
 
 | Platform | Asset |
 |---|---|
-| Windows x64 | `Bypass-Ticket-1.2.0-win-x64.exe` (NSIS installer) |
-| macOS Apple Silicon | `Bypass-Ticket-1.2.0-mac-arm64.dmg` |
-| macOS Intel | `Bypass-Ticket-1.2.0-mac-x64.dmg` |
-| Linux x64 | `Bypass-Ticket-1.2.0-linux-x64.AppImage` / `Bypass-Ticket-1.2.0-linux-x64.deb` |
+| Windows x64 | `Bypass-Ticket-<version>-win-x64.exe` (NSIS installer) |
+| macOS Apple Silicon | `Bypass-Ticket-<version>-mac-arm64.dmg` |
+| macOS Intel | `Bypass-Ticket-<version>-mac-x64.dmg` |
+| Linux x64 | `Bypass-Ticket-<version>-linux-x64.AppImage` / `Bypass-Ticket-<version>-linux-x64.deb` |
 
 **These desktop builds are unsigned (no paid certificates):**
 
@@ -308,8 +310,8 @@ Download the unsigned installer for your system from GitHub Releases (v1.2.0 ass
   Applications, then right-click the app and choose **Open** (or System Settings → Privacy & Security →
   Open Anyway). If macOS still blocks it, run
   `xattr -dr com.apple.quarantine "/Applications/Bypass Ticket.app"`.
-- **Linux:** AppImage — `chmod +x Bypass-Ticket-1.2.0-linux-x64.AppImage && ./Bypass-Ticket-1.2.0-linux-x64.AppImage`;
-  `.deb` — `sudo apt install ./Bypass-Ticket-1.2.0-linux-x64.deb` (or `sudo dpkg -i` then
+- **Linux:** AppImage — `chmod +x Bypass-Ticket-*-linux-x64.AppImage && ./Bypass-Ticket-*-linux-x64.AppImage`;
+  `.deb` — `sudo apt install ./Bypass-Ticket-*-linux-x64.deb` (or `sudo dpkg -i` then
   `sudo apt -f install`).
 
 #### How the desktop shell behaves
@@ -343,7 +345,7 @@ npx cap open ios      # or: xcodebuild -workspace ios/App/App.xcworkspace -schem
 
 The **Build iOS** workflow (`.github/workflows/build-ios.yml`) runs on `macos-latest`, syncs Capacitor,
 compiles with `CODE_SIGNING_ALLOWED=NO` and publishes an unsigned
-`Bypass-Ticket-1.2.0-ios-unsigned.ipa` artifact (attached to the release when dispatched with a tag).
+`Bypass-Ticket-<version>-ios-unsigned.ipa` artifact (attached to the release when dispatched with a tag).
 An unsigned IPA cannot be installed on a stock iPhone by itself — to run on a device, re-sign it with a
 free Apple ID / personal team via Xcode, Sideloadly or AltStore; or use the Safari **Add to Home Screen**
 PWA route above.
@@ -451,19 +453,18 @@ artifact, and attaches it to the release when given a tag:
 gh workflow run build-ios.yml --repo Asimbaghwan/Bypass_Ticket --ref main -f tag=v1.2.0
 ```
 
-### Release assets (v1.2.0)
+### Release assets (latest release)
 
 | Asset | Built by |
 |---|---|
-| `Bypass-Ticket-v1.2.0.apk` | Local Gradle debug build (attached manually to the release) |
-| `Bypass-Ticket-1.2.0-win-x64.exe` | `build-desktop.yml` (Windows runner) |
-| `Bypass-Ticket-1.2.0-mac-arm64.dmg` / `-mac-x64.dmg` | `build-desktop.yml` (macOS runner) |
-| `Bypass-Ticket-1.2.0-linux-x64.AppImage` / `.deb` | `build-desktop.yml` (Linux runner) |
-| `Bypass-Ticket-1.2.0-ios-unsigned.ipa` | `build-ios.yml` (macOS runner) |
+| `Bypass-Ticket-v<version>.apk` | Local Gradle debug build (attached manually to the release) |
+| `Bypass-Ticket-<version>-win-x64.exe` | `build-desktop.yml` (Windows runner) |
+| `Bypass-Ticket-<version>-mac-arm64.dmg` / `-mac-x64.dmg` | `build-desktop.yml` (macOS runner) |
+| `Bypass-Ticket-<version>-linux-x64.AppImage` / `.deb` | `build-desktop.yml` (Linux runner) |
+| `Bypass-Ticket-<version>-ios-unsigned.ipa` | `build-ios.yml` (macOS runner) |
 
-The in-app install guide links to these exact v1.2.0 asset names, plus the releases page for everything
-else. If you fork the project, create your own release and update the links in `www/index.html` (or
-point them at `releases/latest`).
+The in-app install guide links to the latest GitHub Release page (`releases/latest`) rather than
+version-specific asset URLs, so users always see the newest available build.
 
 ---
 
@@ -471,8 +472,8 @@ point them at `releases/latest`).
 
 ### Download the APK
 
-**v1.2.0 debug build:** see [GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases) —
-asset `Bypass-Ticket-v1.2.0.apk`.
+Download the latest debug build from
+[GitHub Releases](https://github.com/Asimbaghwan/Bypass_Ticket/releases/latest).
 
 Install it on any Android phone (allow "Install unknown apps" when prompted) and sign in with Google.
 Native sign-in uses the Capacitor Google Auth plugin through the bridge's `nativePromise()` API; the
