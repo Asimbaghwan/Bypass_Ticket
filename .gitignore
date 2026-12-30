@@ -1,0 +1,16 @@
+node_modules/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/tasks.json
+android/local.properties
+*.log
+.DS_Store
+
+# Desktop & iOS build output
+dist-desktop/
+dist-ios/
+ios/App/build/
+ios/App/DerivedData/

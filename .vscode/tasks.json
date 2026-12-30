@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start dev server (localhost:5173)",
+      "type": "shell",
+      "command": "node scripts/serve.mjs",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "bypass-server",
+        "pattern": {
+          "regexp": "^__server_never_matches__$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^.*$",
+          "endsPattern": "Bypass Document Studio is running"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Tailwind CSS: watch",
+      "type": "shell",
+      "command": "npm run watch:css",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Tailwind CSS: build (minified)",
+      "type": "shell",
+      "command": "npm run build:css",
+      "problemMatcher": []
+    },
+    {
+      "label": "Capacitor: sync Android",
+      "type": "shell",
+      "command": "npm run android:sync",
+      "problemMatcher": []
+    }
+  ]
+}

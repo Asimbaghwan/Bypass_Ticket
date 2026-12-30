@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Open app in Chrome",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/www",
+      "preLaunchTask": "Start dev server (localhost:5173)"
+    },
+    {
+      "name": "Open app in Edge",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/www",
+      "preLaunchTask": "Start dev server (localhost:5173)"
+    }
+  ]
+}
