@@ -418,6 +418,8 @@ your name/avatar shown in the top bar. If Google displays **"Google hasn't verif
 **Advanced → Go to Bypass Ticket (unsafe) → Continue**, or go back and choose demo mode. The app uses only
 the basic `openid`, `email` and `profile` scopes, so Google verification is not required for signing in.
 
+> If Google shows **"Google hasn't verified this app"**, choose **Advanced → Continue**. This is normal for open‑source projects — the app only requests basic `openid`, `email`, `profile` scopes and has no backend.
+
 The web client ID is configured in `www/js/config.js`:
 
 ```js
