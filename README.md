@@ -337,7 +337,7 @@ asset is unavailable, run that workflow with the release tag or build locally wi
 | Windows x64 | `Bypass-Ticket-<version>-win-x64.exe` (NSIS installer) |
 | macOS Apple Silicon | `Bypass-Ticket-<version>-mac-arm64.dmg` |
 | macOS Intel | `Bypass-Ticket-<version>-mac-x64.dmg` |
-| Linux x64 | `Bypass-Ticket-<version>-linux-x64.AppImage` / `Bypass-Ticket-<version>-linux-x64.deb` |
+| Linux x64 | `Bypass-Ticket-<version>-linux-x86_64.AppImage` / `Bypass-Ticket-<version>-linux-amd64.deb` |
 
 **These desktop builds are unsigned (no paid certificates):**
 
@@ -347,8 +347,8 @@ asset is unavailable, run that workflow with the release tag or build locally wi
   Applications, then right-click the app and choose **Open** (or System Settings → Privacy & Security →
   Open Anyway). If macOS still blocks it, run
   `xattr -dr com.apple.quarantine "/Applications/Bypass Ticket.app"`.
-- **Linux:** AppImage — `chmod +x Bypass-Ticket-*-linux-x64.AppImage && ./Bypass-Ticket-*-linux-x64.AppImage`;
-  `.deb` — `sudo apt install ./Bypass-Ticket-*-linux-x64.deb` (or `sudo dpkg -i` then
+- **Linux:** AppImage — `chmod +x Bypass-Ticket-*-linux-x86_64.AppImage && ./Bypass-Ticket-*-linux-x86_64.AppImage`;
+  `.deb` — `sudo apt install ./Bypass-Ticket-*-linux-amd64.deb` (or `sudo dpkg -i` then
   `sudo apt -f install`).
 
 #### How the desktop shell behaves
@@ -516,7 +516,7 @@ CI builds every asset below and attaches it to the tagged GitHub Release (or the
 | `Bypass-Ticket-v<version>.apk` | `build-android.yml` (Ubuntu runner) |
 | `Bypass-Ticket-<version>-win-x64.exe` | `build-desktop.yml` (Windows runner) |
 | `Bypass-Ticket-<version>-mac-arm64.dmg` / `-mac-x64.dmg` | `build-desktop.yml` (macOS runner) |
-| `Bypass-Ticket-<version>-linux-x64.AppImage` / `.deb` | `build-desktop.yml` (Linux runner) |
+| `Bypass-Ticket-<version>-linux-x86_64.AppImage` / `Bypass-Ticket-<version>-linux-amd64.deb` | `build-desktop.yml` (Linux runner) |
 | `Bypass-Ticket-<version>-ios-unsigned.ipa` | `build-ios.yml` (macOS runner) |
 
 If a release asset is ever missing, run the matching workflow above with `-f tag=v<version>`, or build
