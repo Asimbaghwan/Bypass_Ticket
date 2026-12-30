@@ -38,6 +38,7 @@ editor without a Google account; Google sign-in is optional.
 | Command | Purpose |
 |---|---|
 | `npm start` | Serve `www/` on `http://localhost:5173` |
+| `npm test` | Run verification checks (`verify.mjs`) and exit non-zero on failure |
 | `npm run build:css` | Rebuild `www/css/styles.css` from `src/styles.css` |
 | `npm run watch:css` | Rebuild CSS while editing |
 | `npm run desktop` | Run the Electron desktop app locally |
@@ -52,11 +53,14 @@ edit `www/vendor/` unless you are deliberately updating a vendored library.
 ## Before opening a pull request
 
 1. Keep changes focused and avoid unrelated formatting churn.
-2. Run syntax checks on touched JavaScript files, for example:
+2. Run the test script and syntax checks:
    ```bash
+   npm test
    node --check www/js/main.js
    node --check www/sw.js
    ```
+   `npm test` runs `verify.mjs` and exits non-zero if the service-worker precache, DOM ids, README assets,
+   workflows or JS syntax are out of sync.
 3. If you changed app-shell assets, update the service-worker cache version in `www/sw.js` and the
    matching note in `README.md`.
 4. Smoke-test in the browser using demo mode. For visual or interaction changes, include a before/

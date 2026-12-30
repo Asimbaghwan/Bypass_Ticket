@@ -1,7 +1,9 @@
 /* Bypass Document Studio — offline service worker.
    Precaches the app shell, PDF renderer, export libraries, fonts and the
    bundled OCR engine + English/Hindi language data. */
-const VERSION = 'bypass-v8';
+const VERSION = 'bypass-v9';
+const SCOPE_PATH = new URL(self.registration.scope).pathname;
+const SHELL_PATH = `${SCOPE_PATH}index.html`;
 const PRECACHE = [
   './',
   './index.html',
@@ -90,6 +92,10 @@ function isCacheable(request, url) {
   return true;
 }
 
+function isAppShellNavigation(url) {
+  return url.pathname === SCOPE_PATH || url.pathname === SHELL_PATH;
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -102,7 +108,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.ok) {
+          if (response && response.ok && isAppShellNavigation(url)) {
             const copy = response.clone();
             caches.open(VERSION).then((cache) => cache.put('./index.html', copy)).catch(() => {});
           }

@@ -22,6 +22,11 @@ import { setupUi } from './ui.js';
 // Keep annotation state in sync when the document workspace is cleared.
 setOnDocumentCleared(resetAnnotations);
 
+// Demo mode deep link: ?demo=1 opens the editor without Google sign-in.
+if (location.search?.includes('demo=1')) {
+  startDemoSession();
+}
+
 setupUi();
 
 els.signOut.addEventListener('click', async () => {
@@ -33,6 +38,13 @@ if (els.demoLoginBtn) {
   els.demoLoginBtn.addEventListener('click', startDemoSession);
 }
 
+// Load Google Identity Services only when the user asks to sign in.
+if (els.googleSignInTrigger) {
+  els.googleSignInTrigger.addEventListener('click', () => {
+    configureGoogleSignIn();
+  });
+}
+
 // Keep the toolbar and workspace chrome in sync with document lifecycle.
 on('doc:loaded', () => {
   if (els.editorScreen) els.editorScreen.classList.add('has-document');
@@ -41,6 +53,5 @@ on('doc:cleared', () => {
   if (els.editorScreen) els.editorScreen.classList.remove('has-document');
 });
 
-// Restore a previously saved Google profile (if any) and wire up sign-in.
+// Restore a previously saved profile or demo session without loading Google.
 restoreSession();
-configureGoogleSignIn();

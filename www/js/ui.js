@@ -65,6 +65,12 @@ function setupHelp() {
       }
       if (els.helpModal) openModal(els.helpModal);
     }
+    // Toggle dark mode with Ctrl+T (Mac: Cmd+T, Windows: Ctrl+T)
+    if (event.key.toLowerCase() === 't' && (event.ctrlKey || event.metaKey) && !event.altKey) {
+      event.preventDefault();
+      const isDark = els.editorScreen.classList.contains('dark');
+      applyTheme(isDark ? 'light' : 'dark');
+    }
   });
 }
 

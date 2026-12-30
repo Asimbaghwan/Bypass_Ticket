@@ -116,33 +116,116 @@ function handleCredentialResponse(response) {
   }
 }
 
+let googleSignInReady = false;
+let googleSignInRequest = null;
+let googleIdentityScriptPromise = null;
+
+function setGoogleTriggerBusy(busy) {
+  const trigger = els.googleSignInTrigger;
+  if (!trigger) return;
+  trigger.disabled = busy;
+  const label = trigger.querySelector('span');
+  if (label) label.textContent = busy ? 'Loading Google sign-in…' : 'Continue with Google';
+}
+
+function showGoogleTrigger(visible) {
+  if (els.googleSignInTrigger) {
+    els.googleSignInTrigger.style.display = visible ? '' : 'none';
+  }
+}
+
+function showGoogleHelp(message) {
+  if (!els.googleHelp) return;
+  if (!message) {
+    els.googleHelp.textContent = '';
+    els.googleHelp.classList.add('hidden');
+    return;
+  }
+  els.googleHelp.textContent = message;
+  els.googleHelp.classList.remove('hidden');
+}
+
+function isLocalhostHost() {
+  return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+}
+
+function loadGoogleIdentityScript() {
+  if (window.google && window.google.accounts && window.google.accounts.id) {
+    return Promise.resolve();
+  }
+  if (googleIdentityScriptPromise) return googleIdentityScriptPromise;
+
+  googleIdentityScriptPromise = new Promise((resolve, reject) => {
+    const googleIdentityScript = document.createElement('script');
+    googleIdentityScript.src = 'https://accounts.google.com/gsi/client';
+    googleIdentityScript.async = true;
+    googleIdentityScript.defer = true;
+    googleIdentityScript.dataset.googleIdentity = 'true';
+    googleIdentityScript.onload = () => {
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        resolve();
+      } else {
+        googleIdentityScriptPromise = null;
+        reject(new Error('Google Identity Services did not initialize.'));
+      }
+    };
+    googleIdentityScript.onerror = () => {
+      googleIdentityScriptPromise = null;
+      googleIdentityScript.remove();
+      reject(new Error('Failed to load Google Identity Services.'));
+    };
+    document.head.appendChild(googleIdentityScript);
+  });
+  return googleIdentityScriptPromise;
+}
+
 function initializeGoogleSignIn() {
   if (!window.google || !window.google.accounts || !window.google.accounts.id) {
     els.authMessage.textContent =
-      'Google sign-in could not load. Check your connection and reload the page.';
-    return;
+      'Google sign-in could not load. Check your connection and try again, or use demo mode.';
+    return false;
   }
 
   if (isPlaceholderClientId(GOOGLE_WEB_CLIENT_ID)) {
     els.authMessage.textContent =
       'Add your Google Web client ID in js/config.js to enable Google sign-in.';
-    return;
+    return false;
   }
 
-  window.google.accounts.id.initialize({
-    client_id: GOOGLE_WEB_CLIENT_ID,
-    callback: handleCredentialResponse,
-    auto_select: false,
-    context: 'signin',
-  });
-  window.google.accounts.id.renderButton(els.buttonDiv, {
-    type: 'standard',
-    theme: 'filled_black',
-    size: 'large',
-    shape: 'pill',
-    text: 'continue_with',
-    width: 300,
-  });
+  try {
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_WEB_CLIENT_ID,
+      callback: handleCredentialResponse,
+      auto_select: false,
+      context: 'signin',
+    });
+    if (els.buttonDiv) {
+      els.buttonDiv.classList.remove('hidden');
+      els.buttonDiv.classList.add('flex');
+      window.google.accounts.id.renderButton(els.buttonDiv, {
+        type: 'standard',
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'pill',
+        text: 'continue_with',
+        width: 300,
+      });
+    }
+  } catch (error) {
+    console.error('Unable to render Google sign-in.', error);
+    if (els.buttonDiv) {
+      els.buttonDiv.replaceChildren();
+      els.buttonDiv.classList.add('hidden');
+      els.buttonDiv.classList.remove('flex');
+    }
+    els.authMessage.textContent =
+      'Google sign-in could not be displayed. Check your connection and try again, or use demo mode.';
+    return false;
+  }
+
+  showGoogleTrigger(false);
+  googleSignInReady = true;
+  return true;
 }
 
 function configureNativeGoogleSignIn() {
@@ -173,6 +256,7 @@ function configureNativeGoogleSignIn() {
     return;
   }
 
+  showGoogleTrigger(false);
   state.nativeGoogleAuth = {
     initialize: (options) => capacitor.nativePromise('GoogleAuth', 'initialize', options),
     signIn: (options = {}) => capacitor.nativePromise('GoogleAuth', 'signIn', options),
@@ -211,6 +295,7 @@ function configureNativeGoogleSignIn() {
     })
     .then(() => {
       nativeGoogleButton.disabled = false;
+      googleSignInReady = true;
     })
     .catch((error) => {
       console.error('Unable to initialize native Google sign-in.', error);
@@ -222,32 +307,42 @@ function configureNativeGoogleSignIn() {
 }
 
 export function configureGoogleSignIn() {
+  els.authMessage.textContent = '';
+  if (googleSignInReady) return Promise.resolve();
+  if (googleSignInRequest) return googleSignInRequest;
+
   if (isNativeApp) {
     configureNativeGoogleSignIn();
-    return;
+    return Promise.resolve();
   }
 
   if (isPlaceholderClientId(GOOGLE_WEB_CLIENT_ID)) {
     els.authMessage.textContent =
       'Add your Google Web client ID in js/config.js to enable Google sign-in.';
-    return;
+    return Promise.resolve();
   }
 
-  if (window.google && window.google.accounts && window.google.accounts.id) {
-    initializeGoogleSignIn();
-    return;
+  if (isLocalhostHost()) {
+    showGoogleHelp(
+      `Local dev (${window.location.origin}): if the Google button is blank or requests return 403, add ${window.location.origin} to Google Cloud Console → Credentials → Bypass Ticket Web → Authorized JavaScript origins, then wait a few minutes. Demo mode needs no Google setup.`,
+    );
   }
 
-  const googleIdentityScript = document.createElement('script');
-  googleIdentityScript.src = 'https://accounts.google.com/gsi/client';
-  googleIdentityScript.async = true;
-  googleIdentityScript.defer = true;
-  googleIdentityScript.onload = initializeGoogleSignIn;
-  googleIdentityScript.onerror = () => {
-    els.authMessage.textContent =
-      'Google sign-in could not load. Check your connection and reload the page.';
-  };
-  document.head.appendChild(googleIdentityScript);
+  setGoogleTriggerBusy(true);
+  googleSignInRequest = loadGoogleIdentityScript()
+    .then(() => {
+      initializeGoogleSignIn();
+    })
+    .catch((error) => {
+      console.warn('Google sign-in could not load.', error);
+      els.authMessage.textContent =
+        'Google sign-in could not load. Check your connection and try again, or use demo mode.';
+    })
+    .finally(() => {
+      setGoogleTriggerBusy(false);
+      googleSignInRequest = null;
+    });
+  return googleSignInRequest;
 }
 
 export async function signOut() {

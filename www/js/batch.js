@@ -8,7 +8,7 @@ import {
 } from './capture.js';
 import { disposeRenderedUrls, renderFilePages } from './document.js';
 import { els } from './dom.js';
-import { closeModal, openModal } from './modal.js';
+import { openModal } from './modal.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 
@@ -305,22 +305,6 @@ function setupBatch() {
       els.batchCombine.closest('.batch-combine-row')?.classList.toggle('is-disabled', !isPdf);
     });
   }
-}
-
-if (els.batchModal) {
-  // Reset transient status when reopening after a completed run.
-  els.batchModal.addEventListener('click', (event) => {
-    if (event.target.closest('[data-close-modal]')) {
-      if (!processing && els.batchStatus?.dataset.tone === 'ok') {
-        /* keep results visible until the user closes and reopens */
-      }
-    }
-  });
-}
-if (els.batchCloseReset) {
-  els.batchCloseReset.addEventListener('click', () => {
-    if (!processing) closeModal(els.batchModal);
-  });
 }
 
 setupBatch();

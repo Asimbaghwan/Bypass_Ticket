@@ -5,6 +5,8 @@ export const els = {
   // Login screen
   loginScreen: byId('loginScreen'),
   buttonDiv: byId('buttonDiv'),
+  googleSignInTrigger: byId('googleSignInTrigger'),
+  googleHelp: byId('googleHelp'),
   nativeGoogleButton: byId('nativeGoogleSignIn'),
   demoLoginBtn: byId('demoLoginBtn'),
   authMessage: byId('authMessage'),
@@ -129,7 +131,6 @@ export const els = {
   batchClear: byId('batchClear'),
   batchStatus: byId('batchStatus'),
   batchResults: byId('batchResults'),
-  batchCloseReset: byId('batchCloseReset'),
 
   // Help modal
   helpModal: byId('helpModal'),

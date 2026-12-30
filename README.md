@@ -68,11 +68,14 @@ and has no backend; see [Google Sign-In setup](#google-sign-in-setup).
    highlighted, and the guide hides itself inside native/desktop apps or when already installed.
 2. **PWA install prompt** — captures `beforeinstallprompt`, shows a one-tap **Install app on this device**
    button when the browser offers it, listens for `appinstalled`, and detects standalone / iOS Safari /
-   native shells. The service worker version is bumped to `bypass-v8` (51 precached entries).
+   native shells. The service worker version is bumped to `bypass-v9` (51 precached entries). Only
+   root/index navigations update the cached app shell, so opening Privacy/Terms offline still returns
+   the right page and the app shell stays intact.
 3. **Electron desktop apps** — Windows `.exe`, macOS `.dmg` (Apple Silicon + Intel) and Linux AppImage /
-   `.deb`. The shell serves the bundled `www/` folder on `http://localhost:5173` (an authorized Google
-   OAuth origin), hides the `Electron/` user-agent token so Google sign-in works, keeps Google popups in a
-   child window, opens other links in your browser, and uses Chromium's native print dialog for exports.
+   `.deb`. The shell serves the bundled `www/` folder on `http://localhost:5173` (add this origin to the
+   Google Web client as shown in [Google Sign-In setup](#google-sign-in-setup)), hides the `Electron/`
+   user-agent token so Google sign-in works, keeps Google popups in a child window, opens other links in
+   your browser, and uses Chromium's native print dialog for exports.
 4. **iOS Capacitor scaffold + CI** — `ios/App` Xcode/CocoaPods project with URL-scheme placeholder,
    version 1.2.0, a `build-ios.yml` workflow that compiles an unsigned `.ipa`, and conditional native
    Google sign-in handling (shows setup guidance instead of crashing when the iOS client ID is still a
@@ -85,7 +88,8 @@ and has no backend; see [Google Sign-In setup](#google-sign-in-setup).
    `versionName "1.2.0"`), iOS and desktop metadata are aligned on **v1.2.0**.
 7. **Open source + instant demo** — the project is MIT-licensed (`LICENSE`, `CONTRIBUTING.md`), and the
    landing screen offers **Try demo — no sign-in** so anyone can use the full editor without an OAuth
-   account.
+   account. Google Identity Services is loaded only after clicking **Continue with Google**, and
+   Privacy/Terms use the same bundled fonts as the app so they work fully offline.
 
 ---
 
@@ -254,6 +258,10 @@ Open **http://localhost:5173/** and click **Try demo — no sign-in** (or use Go
 
 > The service worker is skipped on `localhost` during development so code changes are never stale. To
 > test offline mode locally, open `http://localhost:5173/?sw=1` once, then go offline and reload.
+> Google Identity Services is **not** loaded on page load — only after clicking **Continue with Google** —
+> so demo/offline sessions make no Google request. On `localhost`, if the Google button is blank or
+> returns HTTP 403, add the exact origin (`http://localhost:5173`) to the Web client's Authorized
+> JavaScript origins; see [Google Sign-In setup](#google-sign-in-setup).
 > If you add new Tailwind classes in `www/**/*.{html,js}`, run `npm run build:css` (or keep
 > `npm run watch:css` running).
 >
@@ -265,6 +273,7 @@ Open **http://localhost:5173/** and click **Try demo — no sign-in** (or use Go
 | Command | Purpose |
 |---|---|
 | `npm start` | Zero-dependency static dev server on port 5173 |
+| `npm test` | Run `verify.mjs` checks (service-worker precache, DOM ids, README assets, workflows, JS syntax); exits non-zero on failure |
 | `npm run build:css` | Compile/minify `src/styles.css` → `www/css/styles.css` |
 | `npm run watch:css` | Rebuild CSS on change |
 | `npm run desktop` | Run the Electron desktop app against `www/` |
@@ -353,10 +362,11 @@ asset is unavailable, run that workflow with the release tag or build locally wi
 
 #### How the desktop shell behaves
 
-- Bundled `www/` is served on a loopback static server, preferring `http://localhost:5173` because that
-  origin is already authorized for Google sign-in. If port 5173 is occupied by another Bypass dev server
-  it is reused; otherwise nearby ports are tried. On a fallback port, Google sign-in requires adding that
-  exact origin to the Web client's Authorized JavaScript origins.
+- Bundled `www/` is served on a loopback static server, preferring `http://localhost:5173`. For Google
+  sign-in to work, `http://localhost:5173` must be listed in the Web client's Authorized JavaScript
+  origins (see [Google Sign-In setup](#google-sign-in-setup)). If port 5173 is occupied by another Bypass
+  dev server it is reused; otherwise nearby ports are tried. On a fallback port, Google sign-in requires
+  adding that exact origin to the Web client's Authorized JavaScript origins.
 - The `Electron/...` token is removed from the user agent so Google Identity Services renders and
   sign-in popups are not blocked. Google auth popups stay inside a child window; other web links open in
   your default browser.
@@ -449,8 +459,13 @@ client **Bypass Ticket Web**.
    - Paste its client ID + reversed client ID into `www/js/config.js` and `ios/App/App/Info.plist` as
      described above.
 
-> **Troubleshooting:** if the browser console shows `[GSI_LOGGER]: The given origin is not allowed for
-> the given client ID`, add the page's exact origin to the Web client's Authorized JavaScript origins.
+> **Troubleshooting (HTTP 403 / blank button on localhost):** if the console shows
+> `[GSI_LOGGER]: The given origin is not allowed for the given client ID`, the `https://accounts.google.com/gsi/button`
+> request returns **403**, or the Google button is blank, open **Google Cloud Console → APIs & Services →
+> Credentials → OAuth 2.0 Client IDs → Bypass Ticket Web**, add the page's exact origin under
+> **Authorized JavaScript origins** — for local dev that is `http://localhost:5173` (no trailing slash,
+> no path) — and click **Save**. Wait 5 minutes to a few hours for propagation, then hard-refresh. The
+> live site and demo mode are unaffected; demo mode needs no Google Cloud setup.
 
 ---
 
@@ -460,7 +475,11 @@ client **Bypass Ticket Web**.
 
 The live site is deployed automatically from the `main` branch by `.github/workflows/deploy-pages.yml`:
 
-- Push to `main` → GitHub Actions uploads the `www/` folder as the Pages artifact and deploys it.
+- Push to `main` → GitHub Actions installs dependencies, rebuilds `www/css/styles.css` from
+  `src/styles.css`, runs `npm test`, uploads the `www/` folder as the Pages artifact, and deploys it.
+  CSS changes in `src/styles.css` reach the live site without a manual build/commit.
+- `.github/workflows/ci.yml` runs on every push/PR: `npm ci`, `npm run build:css`, checks that the
+  committed `www/css/styles.css` matches the source, and runs `npm test`.
 - **Live URL:** https://asimbaghwan.github.io/Bypass_Ticket/
 - All asset paths in `www/` are relative (`./css/...`, `./js/...`), so the site works under the
   `/Bypass_Ticket/` sub-path without configuration.
@@ -574,7 +593,7 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
 | Android | Capacitor 6, Gradle |
 | iOS | Capacitor 6, CocoaPods, Xcode (unsigned CI build) |
 | Dev tooling | Node.js static server, Tailwind CLI, VS Code tasks |
-| Hosting / CI | GitHub Pages, GitHub Actions (desktop, Android + iOS workflows) |
+| Hosting / CI | GitHub Pages, GitHub Actions (CI tests, Pages, desktop, Android + iOS workflows) |
 
 ---
 
@@ -589,8 +608,9 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
   profile/demo flag and workspace state.
 - The Google ID token is decoded client-side only to display the signed-in profile. A production app
   with sensitive server-side data should verify the token on a backend.
-- Core libraries, fonts and OCR data are served locally; external requests are limited to Google
-  Identity Services (sign-in) and optional non-bundled OCR languages.
+- Core libraries, fonts and OCR data are served locally. Privacy/Terms use the same bundled fonts as
+  the app. External requests are limited to Google Identity Services — loaded only after the user clicks
+  **Continue with Google** — and optional non-bundled OCR languages.
 - See [`www/privacy.html`](https://asimbaghwan.github.io/Bypass_Ticket/privacy.html) and
   [`www/terms.html`](https://asimbaghwan.github.io/Bypass_Ticket/terms.html) for the full policies.
 
@@ -609,8 +629,9 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
   available memory.
 - The app is not intended for forging or altering official/legal documents; always review exported
   files before sharing.
-- Google sign-in requires the configured OAuth origins to have propagated; demo mode works without
-  Google, and signing in is never required to use the editor.
+- Google sign-in requires the configured OAuth origins to have propagated; on `localhost`, add
+  `http://localhost:5173` to the Web client's Authorized JavaScript origins or the Google button/iframe
+  returns HTTP 403. Demo mode works without Google, and signing in is never required to use the editor.
 
 ---
 
