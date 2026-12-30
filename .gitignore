@@ -14,3 +14,6 @@ dist-desktop/
 dist-ios/
 ios/App/build/
 ios/App/DerivedData/
+
+# Personal OneDrive folder must never be committed to the repository
+OneDrive/

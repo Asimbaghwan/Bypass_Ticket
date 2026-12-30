@@ -34,6 +34,18 @@ const DEFAULT_TEXT_CSS = {
   padding: '0',
 };
 
+function getTransliterationEngine() {
+  return typeof window !== 'undefined' ? window.BypassTransliteration : null;
+}
+
+function applyLanguageToTextElement(text, language = state.ocrLanguage, annotation = null) {
+  const engine = getTransliterationEngine();
+  if (!engine || !text) return;
+  if (annotation) engine.applyLanguageStyle(annotation, language);
+  engine.applyLanguageStyle(text, language);
+  engine.initTransliteration(text, language);
+}
+
 function updateDeleteAvailability() {
   if (!els.deleteAnnotation) return;
   els.deleteAnnotation.disabled = !state.activeAnnotation && getSelection().length === 0;
@@ -234,7 +246,11 @@ function attachAnnotationBehavior(annotation, text) {
 /**
  * Rebuild a text annotation from serialized data (restore, undo/redo, projects).
  */
-export function createAnnotationFromData(data, pageWrapper, { focus = false } = {}) {
+export function createAnnotationFromData(
+  data,
+  pageWrapper,
+  { focus = false, applyLanguage = false } = {},
+) {
   const layer = pageWrapper.querySelector('.annotation-layer');
   if (!layer) throw new Error('Annotation layer missing.');
   const annotation = document.createElement('div');
@@ -260,6 +276,14 @@ export function createAnnotationFromData(data, pageWrapper, { focus = false } = 
   text.dataset.fontSizeAuto = data.fontSizeAuto || 'false';
   text.dataset.userEdited = data.userEdited || 'false';
   text.textContent = data.text || '';
+  const engine = getTransliterationEngine();
+  if (engine) {
+    if (applyLanguage || (state.ocrLanguage && state.ocrLanguage !== 'eng')) {
+      applyLanguageToTextElement(text, state.ocrLanguage, annotation);
+    } else {
+      engine.initTransliteration(text, state.ocrLanguage);
+    }
+  }
   attachAnnotationBehavior(annotation, text);
   layer.appendChild(annotation);
   if (focus) {
@@ -284,7 +308,10 @@ function createAnnotation(x, y, fontSize = '14px', annotationLayer) {
       return probe.style.cssText;
     })(),
   };
-  const annotation = createAnnotationFromData(data, pageWrapper, { focus: true });
+  const annotation = createAnnotationFromData(data, pageWrapper, {
+    focus: true,
+    applyLanguage: true,
+  });
   return annotation;
 }
 
@@ -574,7 +601,14 @@ function getSampledTextColor(pageWrapper, left, top, width, height) {
     .join('')}`;
 }
 
-function applyWordMetrics(annotation, word, pageWrapper, layoutWidth, layoutHeight) {
+function applyWordMetrics(
+  annotation,
+  word,
+  pageWrapper,
+  layoutWidth,
+  layoutHeight,
+  langCode = state.ocrLanguage,
+) {
   const text = annotation.querySelector('.annotation-text');
   if (!text) return;
   annotation.style.left = `${Math.max(0, Math.min(1, word.left / layoutWidth)) * 100}%`;
@@ -587,7 +621,11 @@ function applyWordMetrics(annotation, word, pageWrapper, layoutWidth, layoutHeig
   text.style.minHeight = `${word.height}px`;
   text.style.fontSize = `${word.fontSize}px`;
   text.style.lineHeight = `${word.height}px`;
-  text.style.fontFamily = word.fontFamily || 'Arial, Helvetica, sans-serif';
+  if (langCode && langCode !== 'eng') {
+    applyLanguageToTextElement(text, langCode, annotation);
+  } else {
+    text.style.fontFamily = word.fontFamily || 'Arial, Helvetica, sans-serif';
+  }
   text.style.fontWeight = word.fontWeight || '400';
   text.style.fontStyle = word.fontStyle || 'normal';
   text.style.color =
@@ -651,7 +689,10 @@ async function applyDetectedWord(annotation, event, bounds, pageWrapper) {
 
   const textMetricsCanvas = document.createElement('canvas');
   const textMetricsContext = textMetricsCanvas.getContext('2d');
-  const fontFamily = 'Arial, Helvetica, sans-serif';
+  const engine = getTransliterationEngine();
+  const fontFamily =
+    (engine && engine.getLanguageDirectionAndFont(state.ocrLanguage)?.fontFamily) ||
+    'Arial, Helvetica, sans-serif';
   let fontSize = wordHeight;
   if (textMetricsContext) {
     textMetricsContext.font = `100px ${fontFamily}`;
@@ -674,6 +715,7 @@ async function applyDetectedWord(annotation, event, bounds, pageWrapper) {
     pageWrapper,
     layoutWidth,
     layoutHeight,
+    state.ocrLanguage,
   );
   return true;
 }

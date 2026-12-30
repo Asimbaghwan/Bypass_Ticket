@@ -307,6 +307,18 @@ export function initializeOcrWorker(language = state.ocrLanguage) {
   return initialization;
 }
 
+function syncTransliterationLanguage(language) {
+  const engine = typeof window !== 'undefined' ? window.BypassTransliteration : null;
+  if (!engine || !els.canvasContainer) return;
+  els.canvasContainer.querySelectorAll('.annotation').forEach((annotation) => {
+    const text = annotation.querySelector('.annotation-text');
+    if (!text) return;
+    engine.applyLanguageStyle(annotation, language);
+    engine.applyLanguageStyle(text, language);
+    engine.initTransliteration(text, language);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Upload event wiring
 // ---------------------------------------------------------------------------
@@ -342,6 +354,7 @@ if (els.ocrLanguage) {
     const language = event.target.value || 'eng';
     stopOcrWorker();
     state.ocrLanguage = language;
+    syncTransliterationLanguage(language);
     state.ocrWorkerPromise = null;
     const worker = await initializeOcrWorker(language);
     if (worker) {

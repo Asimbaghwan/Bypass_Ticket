@@ -1,7 +1,7 @@
 /* Bypass Document Studio — offline service worker.
    Precaches the app shell, PDF renderer, export libraries, fonts and the
    bundled OCR engine + English/Hindi language data. */
-const VERSION = 'bypass-v5';
+const VERSION = 'bypass-v6';
 const PRECACHE = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ const PRECACHE = [
   './js/state.js',
   './js/tools.js',
   './js/toast.js',
+  './js/transliterate.js',
   './js/ui.js',
   './js/zoom.js',
   './vendor/pdfjs/pdf.min.js',
