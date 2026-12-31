@@ -103,6 +103,16 @@ export const els = {
   pagesPanel: byId('pagesPanel'),
   pagesList: byId('pagesList'),
   pagesClose: byId('pagesClose'),
+  addBlankPageBtn: byId('addBlankPageBtn'),
+  mergePdfBtn: byId('mergePdfBtn'),
+  mergeInput: byId('mergeInput'),
+  extractFrom: byId('extractFrom'),
+  extractTo: byId('extractTo'),
+  extractPagesBtn: byId('extractPagesBtn'),
+  extraPageNumbers: byId('extraPageNumbers'),
+  extraWatermarkText: byId('extraWatermarkText'),
+  extraHeaderFooter: byId('extraHeaderFooter'),
+  langSelect: byId('langSelect'),
 
   // Floating feedback helpers
   phoneticChip: byId('phoneticChip'),

@@ -60,6 +60,31 @@ and has no backend; see [Google Sign-In setup](#google-sign-in-setup).
 
 ---
 
+## What's new in v1.3.0 (BentoPDF-inspired toolkit)
+
+1. **Page tools** — a rebuilt Pages drawer with thumbnails and per-page actions: move up/down, rotate 90°
+   (baked into page pixels so annotations, thumbnails, OCR and exports stay aligned), duplicate (with its
+   annotations and shapes), delete, insert blank A4 page, merge additional PDFs/images, and export a page
+   range. The export menu also adds a ZIP of every page.
+2. **Combine files page** — a standalone `combine-pdf.html` that merges PDFs and JPG/PNG images in your
+   chosen order entirely in the browser with pdf-lib (no upload, no login), plus SEO landing pages for
+   redaction, signing, Hindi typing and invoice field extraction under `www/`.
+3. **Searchable PDF export** — `Searchable PDF · OCR` embeds each page as an image and adds an invisible
+   text layer using the on-device OCR engine; words under redaction/whiteout boxes are skipped.
+4. **Edit text & fill PDF forms** — the new Edit Text tool (`E`) clicks a PDF or OCR word, covers it with a
+   whiteout box and prefills the replacement text. AcroForm widget fields are detected with pdf.js and
+   overlaid as clickable form boxes that flatten into the export.
+5. **Export extras & clean metadata** — optional page numbers, text watermark and header/footer presets
+   (CONFIDENTIAL, DRAFT, file name + date) are burned into every export; PDF metadata (author, subject,
+   keywords, producer) is scrubbed on every PDF export.
+6. **Hindi + Arabic interface, RTL support** — a language picker on the landing screen and in Help
+   switches the interface between English, Hindi and Arabic (with right-to-left layout fixes).
+7. **Offline OCR language packs** — bundled English and Hindi work offline; other languages download once
+   and are kept in a persistent `bypass-ocr-packs-v1` cache by the service worker. The OCR language list
+   shows `(offline)`, `(cached offline)` or `(downloads once)`.
+8. **Service worker `bypass-v11`** — 66 precached entries now include the landing pages, page-tools/form/
+   i18n modules and the bundled MIT-licensed pdf-lib and JSZip libraries.
+
 ## What's new in v1.2.0 (all free platforms)
 
 1. **Install hub in the app** — an **Install app** button on the landing screen and an install icon in the

@@ -21,7 +21,7 @@ import {
   toggleSelection,
 } from './selection.js';
 import { pdfTextLayouts, state } from './state.js';
-import { placeShape } from './tools.js';
+import { placeRectCover, placeShape } from './tools.js';
 
 const DEFAULT_TEXT_CSS = {
   display: 'inline-block',
@@ -248,6 +248,9 @@ export function serializeTextAnnotation(annotation, pageNumber) {
     placeholder: text.getAttribute('data-placeholder') || '',
     fontSizeAuto: text.dataset.fontSizeAuto || 'false',
     userEdited: text.dataset.userEdited || 'false',
+    rotation: Number(annotation.dataset.pageRotation) || 0,
+    rotationScale: Number(annotation.dataset.pageScale) || 1,
+    formField: annotation.dataset.formField || '',
   };
 }
 
@@ -408,6 +411,15 @@ export function createAnnotationFromData(
   text.dataset.fontSizeAuto = data.fontSizeAuto || 'false';
   text.dataset.userEdited = data.userEdited || 'false';
   text.textContent = data.text || '';
+  if (data.formField) annotation.dataset.formField = data.formField;
+  if (data.rotation || (data.rotationScale && Number(data.rotationScale) !== 1)) {
+    const rotation = Number(data.rotation) || 0;
+    const rotationScale = Number(data.rotationScale) || 1;
+    annotation.dataset.pageRotation = String(rotation);
+    annotation.dataset.pageScale = String(rotationScale);
+    annotation.style.transform = `rotate(${rotation}deg) scale(${rotationScale})`;
+    annotation.style.transformOrigin = 'center';
+  }
   const engine = getTransliterationEngine();
   if (engine) {
     if (applyLanguage || (state.ocrLanguage && state.ocrLanguage !== 'eng')) {
@@ -767,7 +779,40 @@ function applyWordMetrics(
   if (state.activeAnnotation === annotation) setActiveAnnotation(annotation, { preserveSelection: true });
 }
 
-async function applyDetectedWord(annotation, event, bounds, pageWrapper) {
+function finishEditWord(annotation, word, pageWrapper, layoutWidth, layoutHeight) {
+  const text = annotation.querySelector('.annotation-text');
+  const clean = String(word.text || '').trim();
+  if (!text || !clean) return false;
+  text.textContent = clean;
+  text.dataset.userEdited = 'true';
+  const page = Number(pageWrapper.dataset.pageNumber) || 1;
+  const pad = Math.max(1, word.height * 0.06);
+  placeRectCover({
+    id: state.newId(),
+    kind: 'whiteout',
+    page,
+    x: Math.max(0, ((word.left - pad) / layoutWidth) * 100),
+    y: Math.max(0, ((word.top - pad) / layoutHeight) * 100),
+    w: Math.min(100, ((word.width + pad * 2) / layoutWidth) * 100),
+    h: Math.min(100, ((word.height + pad * 2) / layoutHeight) * 100),
+    color: '#ffffff',
+    strokeWidth: 0,
+  });
+  annotation.classList.add('is-editing');
+  setActiveAnnotation(annotation);
+  text.focus();
+  const selection = window.getSelection();
+  if (selection) {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  notifyDocChanged('commit', 'edit text');
+  return true;
+}
+
+async function applyDetectedWord(annotation, event, bounds, pageWrapper, { editMode = false } = {}) {
   const layoutWidth = pageWrapper.offsetWidth;
   const layoutHeight = pageWrapper.offsetHeight;
   const clickX = (event.clientX - bounds.left) * (layoutWidth / bounds.width);
@@ -779,6 +824,7 @@ async function applyDetectedWord(annotation, event, bounds, pageWrapper) {
       return false;
     }
     applyWordMetrics(annotation, pdfWord, pageWrapper, layoutWidth, layoutHeight);
+    if (editMode) finishEditWord(annotation, pdfWord, pageWrapper, layoutWidth, layoutHeight);
     return true;
   }
 
@@ -834,21 +880,17 @@ async function applyDetectedWord(annotation, event, bounds, pageWrapper) {
     const widthFit = metrics.width > 0 ? (wordWidth * 100) / metrics.width : wordHeight;
     fontSize = Math.min(heightFit, widthFit);
   }
-  applyWordMetrics(
-    annotation,
-    {
-      left: wordLeft,
-      top: wordTop,
-      width: wordWidth,
-      height: wordHeight,
-      fontSize,
-      fontFamily,
-    },
-    pageWrapper,
-    layoutWidth,
-    layoutHeight,
-    state.ocrLanguage,
-  );
+  const metrics = {
+    left: wordLeft,
+    top: wordTop,
+    width: wordWidth,
+    height: wordHeight,
+    fontSize,
+    fontFamily,
+    text: word.text,
+  };
+  applyWordMetrics(annotation, metrics, pageWrapper, layoutWidth, layoutHeight, state.ocrLanguage);
+  if (editMode) finishEditWord(annotation, metrics, pageWrapper, layoutWidth, layoutHeight);
   return true;
 }
 
@@ -862,7 +904,8 @@ els.canvasContainer.addEventListener('click', (event) => {
   if (!pageWrapper || !els.canvasContainer.contains(pageWrapper)) return;
 
   const bounds = pageWrapper.getBoundingClientRect();
-  if (state.tool && state.tool !== 'text') {
+  const editMode = state.tool === 'edit';
+  if (state.tool && state.tool !== 'text' && !editMode) {
     const layoutWidth = pageWrapper.offsetWidth;
     const layoutHeight = pageWrapper.offsetHeight;
     const layoutX = ((event.clientX - bounds.left) / bounds.width) * layoutWidth;
@@ -885,9 +928,9 @@ els.canvasContainer.addEventListener('click', (event) => {
     if (!annotationLayer) return;
     const annotation = createAnnotation(position.x, position.y, '14px', annotationLayer);
     notifyDocChanged('commit', 'add text');
-    applyDetectedWord(annotation, event, position.bounds, pageWrapper)
+    applyDetectedWord(annotation, event, position.bounds, pageWrapper, { editMode })
       .then((matched) => {
-        if (matched && annotation.isConnected) notifyDocChanged('commit', 'word match');
+        if (matched && annotation.isConnected && !editMode) notifyDocChanged('commit', 'word match');
       })
       .catch((error) =>
         console.error('Unable to identify the word at the document click.', error),

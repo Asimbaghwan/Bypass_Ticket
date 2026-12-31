@@ -9,13 +9,14 @@ import {
   pdfToBlob,
   sanitizeFilename,
 } from './capture.js';
-import { setFileError } from './document.js';
+import { initializeOcrWorker, setFileError } from './document.js';
 import { els } from './dom.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 import { refreshZoomLayout } from './zoom.js';
 
 const DEFAULT_LABEL = 'Export';
+const A4_POINTS = [595.28, 841.89];
 
 const PDF_OPTIONS = {
   'pdf-a4-p': { format: 'a4', orientation: 'portrait', suffix: '' },
@@ -23,6 +24,10 @@ const PDF_OPTIONS = {
   'pdf-letter-p': { format: 'letter', orientation: 'portrait', suffix: '-letter' },
   'pdf-letter-l': { format: 'letter', orientation: 'landscape', suffix: '-letter-landscape' },
 };
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
 
 function getPageWrappers() {
   return Array.from(els.canvasContainer.querySelectorAll('.pdf-page-wrapper'));
@@ -61,12 +66,68 @@ function endCapture(scrollState) {
   window.scrollTo(scrollState.windowX, scrollState.windowY);
 }
 
-async function capturePages(wrappers, onProgress = null) {
+/** Build the temporary "Added on export" overlay (watermark, numbers, header/footer). */
+function createExportExtras(wrapper, index, total) {
+  const extras = state.exportExtras || {};
+  const watermark = String(extras.watermark || '').trim();
+  const pageNumbers = Boolean(extras.pageNumbers);
+  const preset = extras.headerFooter || 'none';
+  if (!watermark && !pageNumbers && preset === 'none') return null;
+  const layer = document.createElement('div');
+  layer.className = 'export-extra-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  if (watermark) {
+    const mark = document.createElement('div');
+    mark.className = 'export-extra-watermark';
+    mark.textContent = watermark;
+    layer.appendChild(mark);
+  }
+  if (preset === 'confidential' || preset === 'draft') {
+    const header = document.createElement('div');
+    header.className = 'export-extra-header';
+    header.textContent = preset === 'confidential' ? 'CONFIDENTIAL' : 'DRAFT';
+    layer.appendChild(header);
+  }
+  if (preset === 'date') {
+    const header = document.createElement('div');
+    header.className = 'export-extra-header export-extra-header--soft';
+    header.textContent = state.documentName || 'Document';
+    const footer = document.createElement('div');
+    footer.className = 'export-extra-footer';
+    footer.textContent = new Date().toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+    layer.append(header, footer);
+  }
+  if (pageNumbers) {
+    const number = document.createElement('div');
+    number.className = 'export-extra-pagenum';
+    number.textContent = `${index + 1} / ${total}`;
+    layer.appendChild(number);
+  }
+  wrapper.appendChild(layer);
+  return layer;
+}
+
+async function capturePages(wrappers, onProgress = null, { allPages = wrappers } = {}) {
   const canvases = [];
   for (let index = 0; index < wrappers.length; index += 1) {
     const wrapper = wrappers[index];
-    // eslint-disable-next-line no-await-in-loop
-    const canvas = await captureElementToCanvas(wrapper, { scale: 2 });
+    const pageIndex = Math.max(0, allPages.indexOf(wrapper));
+    const overlay = createExportExtras(wrapper, pageIndex, allPages.length);
+    if (overlay) {
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    }
+    let canvas;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      canvas = await captureElementToCanvas(wrapper, { scale: 2 });
+    } finally {
+      if (overlay) overlay.remove();
+    }
     canvases.push(canvas);
     if (typeof onProgress === 'function') onProgress(index + 1, wrappers.length);
     // Yield to the event loop between pages so large documents stay responsive.
@@ -167,6 +228,261 @@ async function printCanvases(canvases) {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Metadata sanitising — every exported PDF gets clean document properties.
+// ---------------------------------------------------------------------------
+async function sanitizePdfBlob(blob, title) {
+  try {
+    const PDFDocument = window.PDFLib?.PDFDocument;
+    if (!PDFDocument) return blob;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    pdf.setTitle(title || 'Document');
+    pdf.setAuthor('');
+    pdf.setSubject('');
+    pdf.setKeywords([]);
+    pdf.setCreator('Bypass Studio');
+    pdf.setProducer('Bypass Studio');
+    const now = new Date();
+    pdf.setCreationDate(now);
+    pdf.setModificationDate(now);
+    const saved = await pdf.save({ useObjectStreams: false });
+    return new Blob([saved], { type: 'application/pdf' });
+  } catch (error) {
+    console.warn('PDF metadata could not be cleaned; keeping the original export.', error);
+    return blob;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Searchable PDF (invisible OCR text layer)
+// ---------------------------------------------------------------------------
+function collectOcrWords(data) {
+  const words = [];
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node.words) && node.words.length) {
+      node.words.forEach((word) => {
+        if (word && word.text && word.bbox) words.push(word);
+      });
+      return;
+    }
+    if (Array.isArray(node.lines)) node.lines.forEach(visit);
+    if (Array.isArray(node.paragraphs)) node.paragraphs.forEach(visit);
+    if (Array.isArray(node.blocks)) node.blocks.forEach(visit);
+  };
+  visit(data);
+  return words;
+}
+
+function getRedactionBoxes(wrapper) {
+  const boxes = [];
+  wrapper.querySelectorAll('.annotation-layer > .doc-object').forEach((element) => {
+    const model = element._bypassModel;
+    if (!model || (model.kind !== 'redact' && model.kind !== 'whiteout')) return;
+    if (model.pageRotation) return;
+    boxes.push({
+      x: Number(model.x) || 0,
+      y: Number(model.y) || 0,
+      w: Number(model.w) || 0,
+      h: Number(model.h) || 0,
+    });
+  });
+  return boxes;
+}
+
+function isWordRedacted(bbox, canvas, boxes) {
+  if (!boxes.length) return false;
+  const cx = ((bbox.x0 + bbox.x1) / 2 / canvas.width) * 100;
+  const cy = ((bbox.y0 + bbox.y1) / 2 / canvas.height) * 100;
+  return boxes.some((box) => cx >= box.x - 0.5 && cx <= box.x + box.w + 0.5 && cy >= box.y - 0.5 && cy <= box.y + box.h + 0.5);
+}
+
+function encodeOcrText(text) {
+  const replacements = {
+    '\u2018': "'",
+    '\u2019': "'",
+    '\u201C': '"',
+    '\u201D': '"',
+    '\u2013': '-',
+    '\u2014': '-',
+    '\u2026': '...',
+    '\u00A0': ' ',
+  };
+  let out = '';
+  for (const char of String(text || '')) {
+    const mapped = replacements[char] || char;
+    for (const piece of mapped) {
+      const code = piece.codePointAt(0);
+      if (code >= 32 && code <= 126) out += piece;
+      else if (code >= 160 && code <= 255) out += piece;
+    }
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+async function exportSearchablePdf(base, allPages, reportProgress, busyText) {
+  const PDFLib = window.PDFLib;
+  if (!PDFLib?.PDFDocument) {
+    throw new Error('The PDF library for searchable exports did not load.');
+  }
+  const canvases = await capturePages(allPages, (done, total) => {
+    reportProgress((done / total) * 0.4, `${busyText} · page ${done} of ${total}`);
+  });
+  const worker = await initializeOcrWorker(state.ocrLanguage, { announce: true });
+  if (!worker) throw new Error('The OCR language pack could not be loaded.');
+
+  const pdf = await PDFLib.PDFDocument.create();
+  const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+  let wordsAdded = 0;
+
+  for (let index = 0; index < canvases.length; index += 1) {
+    const canvas = canvases[index];
+    // eslint-disable-next-line no-await-in-loop
+    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.92);
+    // eslint-disable-next-line no-await-in-loop
+    const image = await pdf.embedJpg(await jpegBlob.arrayBuffer());
+    const landscape = canvas.width > canvas.height;
+    const pageWidth = landscape ? A4_POINTS[1] : A4_POINTS[0];
+    const pageHeight = landscape ? A4_POINTS[0] : A4_POINTS[1];
+    const page = pdf.addPage([pageWidth, pageHeight]);
+    const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
+    const drawW = canvas.width * ratio;
+    const drawH = canvas.height * ratio;
+    const drawX = (pageWidth - drawW) / 2;
+    const drawY = (pageHeight - drawH) / 2;
+    page.drawImage(image, { x: drawX, y: drawY, width: drawW, height: drawH });
+
+    reportProgress(0.4 + ((index + 0.25) / canvases.length) * 0.5, `${busyText} · OCR page ${index + 1} of ${canvases.length}`);
+    // eslint-disable-next-line no-await-in-loop
+    const result = await worker.recognize(canvas, {}, { blocks: true, text: true });
+    const words = collectOcrWords(result?.data || {});
+    const boxes = getRedactionBoxes(allPages[index]);
+    const scaleX = drawW / canvas.width;
+    const scaleY = drawH / canvas.height;
+    for (const word of words) {
+      const bbox = word.bbox;
+      if (!bbox || ![bbox.x0, bbox.y0, bbox.x1, bbox.y1].every(Number.isFinite)) continue;
+      if (bbox.x1 <= bbox.x0 || bbox.y1 <= bbox.y0) continue;
+      if (isWordRedacted(bbox, canvas, boxes)) continue;
+      const text = encodeOcrText(word.text);
+      if (!text) continue;
+      const width = (bbox.x1 - bbox.x0) * scaleX;
+      const height = (bbox.y1 - bbox.y0) * scaleY;
+      let size = Math.max(3, height * 0.94);
+      try {
+        const measured = font.widthOfTextAtSize(text, size);
+        if (measured > width * 1.06 && measured > 0) size *= (width * 1.06) / measured;
+        const x = drawX + bbox.x0 * scaleX;
+        const y = drawY + drawH - bbox.y1 * scaleY + height * 0.08;
+        page.drawText(text, { x, y, size, font, opacity: 0, color: PDFLib.rgb(0, 0, 0) });
+        wordsAdded += 1;
+      } catch (error) {
+        // Characters unsupported by the standard PDF font are skipped.
+      }
+    }
+    reportProgress(0.4 + ((index + 1) / canvases.length) * 0.5, `${busyText} · OCR page ${index + 1} of ${canvases.length}`);
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => window.setTimeout(resolve, 20));
+  }
+
+  pdf.setTitle(base);
+  pdf.setAuthor('');
+  pdf.setSubject('');
+  pdf.setKeywords([]);
+  pdf.setCreator('Bypass Studio');
+  pdf.setProducer('Bypass Studio');
+  const now = new Date();
+  pdf.setCreationDate(now);
+  pdf.setModificationDate(now);
+  reportProgress(0.95, 'Saving searchable PDF…');
+  const bytes = await pdf.save({ useObjectStreams: false });
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const filename = `${base}-searchable.pdf`;
+  downloadBlob(blob, filename);
+  return {
+    message: 'Saved searchable PDF',
+    detail: `${canvases.length} page${canvases.length > 1 ? 's' : ''} · ${wordsAdded} OCR words in invisible text layer · ${filename}`,
+  };
+}
+
+async function exportZip(base, allPages, reportProgress, busyText, type = 'jpg') {
+  const JSZip = window.JSZip;
+  if (!JSZip) throw new Error('The ZIP library did not load.');
+  const mime = type === 'png' ? 'image/png' : 'image/jpeg';
+  const canvases = await capturePages(allPages, (done, total) => {
+    reportProgress((done / total) * 0.75, `${busyText} · page ${done} of ${total}`);
+  });
+  const zip = new JSZip();
+  for (let index = 0; index < canvases.length; index += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    const blob = await canvasToBlob(canvases[index], mime, 0.95);
+    zip.file(`page-${String(index + 1).padStart(2, '0')}.${type}`, blob);
+    reportProgress(0.75 + ((index + 1) / canvases.length) * 0.15, `Adding page ${index + 1} of ${canvases.length} to ZIP`);
+  }
+  const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, (meta) => {
+    reportProgress(0.9 + (meta.percent / 100) * 0.1, 'Finishing ZIP…');
+  });
+  const filename = `${base}-pages.zip`;
+  downloadBlob(zipBlob, filename);
+  return {
+    message: `Saved ZIP with ${canvases.length} page${canvases.length > 1 ? 's' : ''}`,
+    detail: `${type.toUpperCase()} images · ${filename}`,
+  };
+}
+
+export async function exportPageRange(from, to) {
+  const allPages = getPageWrappers();
+  if (!allPages.length) return;
+  if (!window.html2canvas || !window.jspdf?.jsPDF) {
+    setFileError('Export libraries could not load. Reload the app and try again.');
+    return;
+  }
+  const start = clamp(Math.round(Number(from) || 1), 1, allPages.length);
+  const end = clamp(Math.round(Number(to) || allPages.length), 1, allPages.length);
+  const first = Math.min(start, end);
+  const last = Math.max(start, end);
+  const subset = allPages.slice(first - 1, last);
+  const progressId = 'export-progress';
+  showBanner({
+    id: progressId,
+    tone: 'progress',
+    sticky: true,
+    dismissible: false,
+    message: 'Preparing page range',
+    detail: `Pages ${first}–${last} of ${allPages.length}…`,
+    progress: 0,
+  });
+  els.canvasContainer.querySelectorAll('.annotation').forEach((annotation) => {
+    if (!annotation.querySelector('.annotation-text')?.textContent.trim()) {
+      deleteAnnotation(annotation);
+      notifyDocChanged('commit', 'cleanup');
+    }
+  });
+  const scrollState = beginCapture();
+  try {
+    const base = baseFileName();
+    const canvases = await capturePages(
+      subset,
+      (done, total) => updateBannerProgress(progressId, (done / total) * 0.85, `Capturing page ${done} of ${total}`),
+      { allPages },
+    );
+    updateBannerProgress(progressId, 0.92, 'Assembling PDF…');
+    const pdf = createPdfFromCanvases(canvases, { format: 'a4', orientation: 'portrait' });
+    const cleanBlob = await sanitizePdfBlob(pdfToBlob(pdf), base);
+    const filename = `${base}-pages-${first}-${last}.pdf`;
+    downloadBlob(cleanBlob, filename);
+    dismissBanner(progressId);
+    showToast(`Exported pages ${first}–${last} as PDF`, { type: 'success', duration: 2600 });
+  } catch (error) {
+    console.error('Page range export failed.', error);
+    dismissBanner(progressId);
+    showToast('The selected pages could not be exported. Please try again.', { type: 'error', duration: 4000 });
+  } finally {
+    endCapture(scrollState);
+  }
+}
+
 async function runExport(mode) {
   if (!els.canvasContainer.querySelector('.pdf-page-wrapper img, .pdf-page-wrapper canvas')) {
     setFileError('Upload a document before exporting.');
@@ -182,7 +498,9 @@ async function runExport(mode) {
   const allPages = getPageWrappers();
   if (!allPages.length) return;
   let busyLabel = 'Preparing…';
-  if (mode.startsWith('pdf')) busyLabel = 'Preparing PDF…';
+  if (mode === 'pdf-searchable') busyLabel = 'Preparing searchable PDF…';
+  else if (mode.startsWith('pdf')) busyLabel = 'Preparing PDF…';
+  else if (mode.startsWith('zip')) busyLabel = 'Preparing ZIP…';
   else if (mode.startsWith('png') || mode.startsWith('jpg')) busyLabel = 'Preparing images…';
   else if (mode === 'print') busyLabel = 'Preparing print…';
   else if (mode === 'share-pdf') busyLabel = 'Preparing share…';
@@ -222,10 +540,20 @@ async function runExport(mode) {
   const scrollState = beginCapture();
   try {
     const base = baseFileName();
-    if (isPdfMode) {
-      const canvases = await capturePages(allPages, (done, total) => {
-        reportProgress((done / total) * 0.85, `${busyText} · page ${done} of ${total}`);
-      });
+    if (mode === 'pdf-searchable') {
+      completion = await exportSearchablePdf(base, allPages, reportProgress, busyText);
+      dismissBanner(progressId);
+    } else if (mode === 'zip-jpg' || mode === 'zip-png') {
+      completion = await exportZip(base, allPages, reportProgress, busyText, mode === 'zip-png' ? 'png' : 'jpg');
+      dismissBanner(progressId);
+    } else if (isPdfMode) {
+      const canvases = await capturePages(
+        allPages,
+        (done, total) => {
+          reportProgress((done / total) * 0.85, `${busyText} · page ${done} of ${total}`);
+        },
+        { allPages },
+      );
       if (mode === 'print') {
         dismissBanner(progressId);
         const started = await printCanvases(canvases);
@@ -237,7 +565,8 @@ async function runExport(mode) {
           format: config.format,
           orientation: config.orientation,
         });
-        const blob = pdfToBlob(pdf);
+        reportProgress(0.96, 'Cleaning document metadata…');
+        const blob = await sanitizePdfBlob(pdfToBlob(pdf), base);
         const filename = `${base}${config.suffix || ''}.pdf`;
         if (mode === 'share-pdf') {
           dismissBanner(progressId);
@@ -250,7 +579,7 @@ async function runExport(mode) {
           dismissBanner(progressId);
           completion = {
             message: `Saved clean ${sizeLabel} PDF`,
-            detail: `${canvases.length} page${canvases.length > 1 ? 's' : ''} · ${orientationLabel} · ${filename}`,
+            detail: `${canvases.length} page${canvases.length > 1 ? 's' : ''} · ${orientationLabel} · metadata cleaned · ${filename}`,
           };
         }
       }
@@ -266,9 +595,13 @@ async function runExport(mode) {
         );
         wrappers = [allPages[index]];
       }
-      const canvases = await capturePages(wrappers, (done, total) => {
-        reportProgress((done / total) * 0.8, `${busyText} · page ${done} of ${total}`);
-      });
+      const canvases = await capturePages(
+        wrappers,
+        (done, total) => {
+          reportProgress((done / total) * 0.8, `${busyText} · page ${done} of ${total}`);
+        },
+        { allPages },
+      );
       for (let i = 0; i < canvases.length; i += 1) {
         // eslint-disable-next-line no-await-in-loop
         const blob = await canvasToBlob(canvases[i], mime, 0.95);
@@ -289,13 +622,13 @@ async function runExport(mode) {
   } catch (error) {
     console.error('Export failed.', error);
     dismissBanner(progressId);
-    setFileError('The export could not be completed. Please try again.');
+    setFileError(error?.message || 'The export could not be completed. Please try again.');
     showBanner({
       id: 'export-error',
       tone: 'error',
       duration: 8000,
       message: 'Export could not be completed',
-      detail: 'Your document is still here. Try again — large documents may need a moment.',
+      detail: error?.message || 'Your document is still here. Try again — large documents may need a moment.',
       actions: [
         {
           label: 'Try again',

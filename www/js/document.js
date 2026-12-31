@@ -7,6 +7,8 @@ import { showToast } from './toast.js';
 import { refreshZoomLayout, resetZoom } from './zoom.js';
 
 const BUNDLED_OCR_LANGUAGES = new Set(['eng', 'hin']);
+const OCR_PACK_CACHE = 'bypass-ocr-packs-v1';
+const OCR_PACK_BASE = 'https://tessdata.projectnaptha.com/4.0.0_fast';
 const OCR_LANGUAGE_LABELS = {
   eng: 'English',
   hin: 'Hindi',
@@ -29,6 +31,41 @@ let onDocumentCleared = null;
 
 function ocrLanguageLabel(language) {
   return OCR_LANGUAGE_LABELS[language] || String(language || 'English').toUpperCase();
+}
+
+/** True when the language is bundled or its downloaded pack is cached offline. */
+export async function isOcrPackCached(language) {
+  const lang = language || 'eng';
+  if (BUNDLED_OCR_LANGUAGES.has(lang)) return true;
+  if (typeof caches === 'undefined') return false;
+  try {
+    const cache = await caches.open(OCR_PACK_CACHE);
+    const keys = await cache.keys();
+    return keys.some((request) => request.url.includes(`/${lang}.traineddata`));
+  } catch {
+    return false;
+  }
+}
+
+/** Update OCR <option> labels with offline availability / one-time download hints. */
+export async function refreshOcrPackIndicators() {
+  if (!els.ocrLanguage) return;
+  const options = Array.from(els.ocrLanguage.options);
+  await Promise.all(
+    options.map(async (option) => {
+      const lang = option.value;
+      if (!lang) return;
+      if (!option.dataset.baseLabel) {
+        option.dataset.baseLabel = option.textContent
+          .replace(/\s*\((?:offline|cached offline|downloads once|download needed)[^)]*\)\s*$/i, '')
+          .trim();
+      }
+      const bundled = BUNDLED_OCR_LANGUAGES.has(lang);
+      const cached = bundled || (await isOcrPackCached(lang));
+      const suffix = bundled ? 'offline' : cached ? 'cached offline' : 'downloads once';
+      option.textContent = `${option.dataset.baseLabel} (${suffix})`;
+    }),
+  );
 }
 
 function documentHasEmbeddedText() {
@@ -136,7 +173,12 @@ function createPageWrapper(container, pageNumber, width, height, { isPdf = false
 
   const annotationLayer = document.createElement('div');
   annotationLayer.className = 'annotation-layer';
-  pageWrapper.append(source, annotationLayer);
+  const stage = document.createElement('div');
+  stage.className = 'page-stage';
+  stage.append(source, annotationLayer);
+  pageWrapper.dataset.baseAspect = String(width / height);
+  pageWrapper.dataset.rotation = '0';
+  pageWrapper.appendChild(stage);
   container.appendChild(pageWrapper);
   return { pageWrapper, source, annotationLayer };
 }
@@ -335,32 +377,40 @@ export function initializeOcrWorker(language = state.ocrLanguage, { announce = f
   const generation = state.ocrWorkerGeneration;
   const base = document.baseURI;
   const label = ocrLanguageLabel(lang);
-  if (!bundled || announce) {
-    showBanner({
-      id: OCR_PACK_BANNER_ID,
-      tone: 'progress',
-      sticky: true,
-      dismissible: false,
-      message: bundled
-        ? `Loading bundled OCR pack: ${label}…`
-        : `Downloading OCR language pack: ${label}…`,
-      detail: bundled
-        ? 'Stored on this device and ready offline.'
-        : 'One-time download · cached for offline use once it finishes.',
-      progress: bundled ? undefined : null,
-    });
-  }
   const options = {
     workerPath: new URL('./vendor/tesseract/worker.min.js', base).href,
     corePath: new URL('./vendor/tesseract/', base).href,
-    langPath: bundled
-      ? new URL('./vendor/tesseract/lang', base).href
-      : 'https://tessdata.projectnaptha.com/4.0.0_fast',
+    langPath: bundled ? new URL('./vendor/tesseract/lang', base).href : OCR_PACK_BASE,
     workerBlobURL: false,
   };
   state.ocrWorkerLanguage = lang;
   const initialization = Promise.resolve()
-    .then(() => window.Tesseract.createWorker(lang, 1, options))
+    .then(async () => {
+      const cached = bundled || (await isOcrPackCached(lang));
+      if (!bundled || announce) {
+        showBanner({
+          id: OCR_PACK_BANNER_ID,
+          tone: 'progress',
+          sticky: true,
+          dismissible: false,
+          message: bundled
+            ? `Loading bundled OCR pack: ${label}…`
+            : cached
+              ? `Loading cached OCR language pack: ${label}…`
+              : `Downloading OCR language pack: ${label}…`,
+          detail: bundled
+            ? 'Stored on this device and ready offline.'
+            : cached
+              ? 'Saved on this device — works offline from now on.'
+              : 'One-time download · cached for offline use once it finishes.',
+          progress: bundled || cached ? undefined : null,
+        });
+      }
+      if (!window.Tesseract || typeof window.Tesseract.createWorker !== 'function') {
+        throw new Error('Tesseract.js did not load.');
+      }
+      return window.Tesseract.createWorker(lang, 1, options);
+    })
     .then(async (worker) => {
       if (generation !== state.ocrWorkerGeneration) {
         await worker.terminate();
@@ -368,6 +418,7 @@ export function initializeOcrWorker(language = state.ocrLanguage, { announce = f
       }
       state.ocrWorker = worker;
       if (state.ocrWorkerLanguage === lang) dismissBanner(OCR_PACK_BANNER_ID);
+      refreshOcrPackIndicators().catch(() => {});
       return worker;
     })
     .catch((error) => {
@@ -456,5 +507,8 @@ if (els.ocrLanguage) {
       const label = rawLabel.replace(/^OCR:\s*/i, '').replace(/\s*\(.*\)\s*$/, '').trim() || language;
       showToast(`OCR language set to ${label}.`, { duration: 1800 });
     }
+    refreshOcrPackIndicators().catch(() => {});
   });
 }
+
+refreshOcrPackIndicators().catch(() => {});

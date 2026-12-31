@@ -1,5 +1,7 @@
 import './contextbar.js';
 import './export.js';
+import './forms.js';
+import './i18n.js';
 import {
   configureGoogleSignIn,
   restoreSession,
@@ -13,9 +15,9 @@ import { resetWorkspace, setOnDocumentCleared } from './document.js';
 import { els } from './dom.js';
 import './history.js';
 import './minibar.js';
-import './objects.js';
+import { setTool } from './objects.js';
 import './pages.js';
-import { closeSidePanels } from './panels.js';
+import { closeSidePanels, openDrawerTab } from './panels.js';
 import './presets.js';
 import './projects.js';
 import './signature.js';
@@ -48,9 +50,33 @@ if (els.googleSignInTrigger) {
   });
 }
 
+// Deep links from the SEO tool pages: ?tool=edit&panel=pages&ocr=hin
+const deepParams = new URLSearchParams(location.search);
+const deepTool = deepParams.get('tool');
+const deepPanel = deepParams.get('panel');
+const deepOcr = deepParams.get('ocr');
+
 // Keep the toolbar and workspace chrome in sync with document lifecycle.
 on('doc:loaded', () => {
   if (els.editorScreen) els.editorScreen.classList.add('has-document');
+  if (deepTool) {
+    window.setTimeout(() => {
+      document.querySelectorAll('.modal-overlay:not(.hidden)').forEach((modal) => {
+        const close = modal.querySelector('[data-close-modal]');
+        if (close) close.click();
+      });
+      setTool(deepTool);
+    }, 120);
+  }
+  if (deepOcr && els.ocrLanguage) {
+    els.ocrLanguage.value = deepOcr;
+    if (els.ocrLanguage.value === deepOcr) {
+      els.ocrLanguage.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  if (deepPanel) {
+    window.setTimeout(() => openDrawerTab(deepPanel), 260);
+  }
 });
 on('doc:cleared', () => {
   if (els.editorScreen) els.editorScreen.classList.remove('has-document', 'drawer-open');

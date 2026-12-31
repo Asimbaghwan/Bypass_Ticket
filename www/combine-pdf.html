@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Combine PDFs & Images Online Free — No Upload, Works Offline | Bypass Studio</title>
+  <meta name="description" content="Merge multiple PDF files and JPG/PNG images into one PDF in your browser. Reorder pages, drag and drop files, no upload, no watermark, free and works offline.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#080b14">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Combine PDFs & Images Online Free — No Upload, Works Offline | Bypass Studio">
+  <meta property="og:description" content="Merge multiple PDF files and JPG/PNG images into one PDF in your browser. Reorder pages, drag and drop files, no upload, no watermark, free and works offline.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./css/fonts.css">
+  <link rel="stylesheet" href="./css/styles.css">
+  <script src="./vendor/pdf-lib.min.js" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I merge PDF files for free?","acceptedAnswer":{"@type":"Answer","text":"Add your PDFs (and images) above, order them with the arrow buttons, then click “Combine & download PDF”. The merged file downloads instantly — no sign-up and no watermark."}},{"@type":"Question","name":"Are my files uploaded when combining?","acceptedAnswer":{"@type":"Answer","text":"No. Combining uses the pdf-lib library running locally in your browser. Your files never leave your device."}},{"@type":"Question","name":"Can I combine images with PDFs?","acceptedAnswer":{"@type":"Answer","text":"Yes. JPG and PNG images are placed on A4 pages (scaled to fit without cropping) and inserted in the order shown in the list."}},{"@type":"Question","name":"Can I combine password-protected PDFs?","acceptedAnswer":{"@type":"Answer","text":"Encrypted PDFs cannot be opened without the password, so they are skipped or reported as an error. Remove the password first, then combine."}},{"@type":"Question","name":"Does it work offline?","acceptedAnswer":{"@type":"Answer","text":"Yes. Visit this page once while online and the tool is cached by the service worker so it keeps working offline."}}]}</script>
+</head>
+<body class="seo-page">
+  <div class="seo-shell">
+    <header class="seo-header">
+      <a class="seo-brand" href="./index.html"><span class="seo-brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 7.25h8.1a3.25 3.25 0 1 1 0 6.5H5m14 3H10.9a3.25 3.25 0 1 1 0-6.5H19" stroke="white" stroke-width="2.1" stroke-linecap="round"/></svg></span><span>bypass<span style="color:#a5b4fc">.</span></span></a>
+      <nav class="seo-nav" aria-label="Tools">
+        <a href="./tools.html">All tools</a>
+        <a href="./combine-pdf.html">Combine PDFs</a>
+        <a href="./redact-pdf-offline.html">Redact</a>
+        <a href="./sign-pdf-offline.html">Sign</a>
+        <a href="./hindi-typing-on-pdf.html">Hindi typing</a>
+        <a href="./invoice-field-extractor.html">Invoice fields</a>
+      </nav>
+    </header>
+    <main>
+      <section class="seo-hero">
+        <p class="seo-eyebrow">Combine files</p>
+        <h1>Combine PDFs and images into one file</h1>
+        <p class="seo-lead">Drop in PDFs, JPGs or PNGs, arrange them in the order you want and download a single merged PDF. Everything happens on this device — no upload, no account, no watermark.</p>
+        <div class="seo-cta-row">
+          <a class="seo-btn seo-btn--primary" href="./index.html?demo=1">Open annotation studio</a>
+          <a class="seo-btn" href="./tools.html">All tools</a>
+        </div>
+        <p class="seo-note">Free · No upload · No account required for the tools · Works offline after first visit</p>
+      </section>
+      <section class="seo-section" aria-labelledby="combine-title">
+      <h2 id="combine-title">Merge files now</h2>
+      <div class="combine-app">
+        <div>
+          <div id="combineDrop" class="combine-drop" role="button" tabindex="0" aria-label="Add PDFs or images to combine">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" stroke="#c7d2fe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <strong>Drop PDFs and images here</strong>
+            <span>or click to choose files</span>
+            <small>PDF · PNG · JPG — combined in the order shown</small>
+          </div>
+          <input id="combineInput" class="hidden" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" aria-label="Choose files to combine">
+          <ul id="combineList" class="combine-list" aria-live="polite"></ul>
+        </div>
+        <aside class="seo-card">
+          <h3>Your combined PDF</h3>
+          <p>PDF pages keep their original size. Images are placed on A4 pages, scaled to fit without cropping. Use the arrows to reorder files before combining.</p>
+          <div class="combine-actions">
+            <button id="combineBtn" class="seo-btn seo-btn--primary" type="button" disabled>Combine &amp; download PDF</button>
+            <button id="combineClear" class="seo-btn" type="button" disabled>Clear</button>
+          </div>
+          <p id="combineStatus" class="combine-status" role="status" aria-live="polite">No files selected yet.</p>
+        </aside>
+      </div>
+    </section>
+    <section class="seo-section" aria-labelledby="combine-how">
+      <h2 id="combine-how">How to merge PDFs and images</h2>
+      <div class="seo-grid">
+        <article class="seo-card"><span class="seo-step-num">1</span><h3>Add your files</h3><p>Drop PDFs, JPGs or PNGs into the box above or click to pick them. You can add as many files as you need.</p></article>
+        <article class="seo-card"><span class="seo-step-num">2</span><h3>Set the order</h3><p>Use the ↑ and ↓ buttons on each file to arrange the order they should appear in the merged document.</p></article>
+        <article class="seo-card"><span class="seo-step-num">3</span><h3>Combine &amp; download</h3><p>Click “Combine &amp; download PDF”. The merged PDF is created locally and saved as combined.pdf.</p></article>
+      </div>
+    </section>
+    <section class="seo-section">
+      <h2>Need to edit after merging?</h2>
+      <div class="seo-grid">
+        <article class="seo-card"><h3>Pages drawer</h3><p>Open the combined file in Bypass Studio to rotate, reorder, duplicate, delete or insert blank pages, then export a page range or the whole document.</p></article>
+        <article class="seo-card"><h3>Redact &amp; sign</h3><p>Cover confidential details with black redactions or whiteouts and add a drawn or uploaded signature before sharing.</p></article>
+        <article class="seo-card"><h3>Searchable PDF</h3><p>Export a searchable OCR PDF so scanned pages can be searched and copied as text — English and Hindi work offline.</p></article>
+      </div>
+    </section>
+      <section class="seo-section" aria-labelledby="faq-title">
+      <h2 id="faq-title">Frequently asked questions</h2>
+      <div class="seo-faq">
+        <details><summary>How do I merge PDF files for free?</summary><p>Add your PDFs (and images) above, order them with the arrow buttons, then click “Combine & download PDF”. The merged file downloads instantly — no sign-up and no watermark.</p></details>
+        <details><summary>Are my files uploaded when combining?</summary><p>No. Combining uses the pdf-lib library running locally in your browser. Your files never leave your device.</p></details>
+        <details><summary>Can I combine images with PDFs?</summary><p>Yes. JPG and PNG images are placed on A4 pages (scaled to fit without cropping) and inserted in the order shown in the list.</p></details>
+        <details><summary>Can I combine password-protected PDFs?</summary><p>Encrypted PDFs cannot be opened without the password, so they are skipped or reported as an error. Remove the password first, then combine.</p></details>
+        <details><summary>Does it work offline?</summary><p>Yes. Visit this page once while online and the tool is cached by the service worker so it keeps working offline.</p></details>
+      </div>
+    </section>
+      <section class="seo-section">
+        <div class="seo-card" style="text-align:center">
+          <h3 style="font-size:18px">More private PDF tools</h3>
+          <p style="margin-bottom:14px">Explore every offline tool in Bypass Studio — combining, redacting, signing, Hindi typing on PDFs and invoice field extraction.</p>
+          <a class="seo-btn seo-btn--primary" href="./tools.html">Browse all tools</a>
+        </div>
+      </section>
+    </main>
+    <footer class="seo-footer">
+      <span>© 2026 Bypass Studio · Works offline · Files stay on your device</span>
+      <nav aria-label="Footer">
+        <a href="./index.html">Open app</a>
+        <a href="./tools.html">All tools</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Service</a>
+        <a href="mailto:asimbaghwan2804@gmail.com?subject=Bypass%20Studio%20support">Help &amp; contact</a>
+      </nav>
+    </footer>
+  </div>
+  
+  <script>
+  (function () {
+    var files = [];
+    var seq = 0;
+    var drop = document.getElementById('combineDrop');
+    var input = document.getElementById('combineInput');
+    var listEl = document.getElementById('combineList');
+    var statusEl = document.getElementById('combineStatus');
+    var combineBtn = document.getElementById('combineBtn');
+    var clearBtn = document.getElementById('combineClear');
+    function sizeLabel(bytes) {
+      if (bytes > 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+      return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    }
+    function kindOf(file) {
+      var name = (file.name || '').toLowerCase();
+      if (file.type === 'application/pdf' || /\.pdf$/.test(name)) return 'PDF';
+      if (file.type === 'image/png' || /\.png$/.test(name)) return 'PNG';
+      if (file.type === 'image/jpeg' || /\.jpe?g$/.test(name)) return 'JPG';
+      return '';
+    }
+    function addFiles(fileList) {
+      var added = 0;
+      Array.prototype.forEach.call(fileList || [], function (file) {
+        var kind = kindOf(file);
+        if (!kind) { statusEl.textContent = 'Skipped ' + (file.name || 'a file') + ' — only PDF, PNG and JPG are supported.'; return; }
+        files.push({ id: ++seq, file: file, kind: kind });
+        added += 1;
+      });
+      if (added) statusEl.textContent = added + ' file' + (added === 1 ? '' : 's') + ' added. Use the arrows to set the order, then combine.';
+      render();
+    }
+    function render() {
+      listEl.innerHTML = '';
+      files.forEach(function (entry, index) {
+        var li = document.createElement('li');
+        li.className = 'combine-item';
+        var num = document.createElement('span'); num.className = 'combine-item-index'; num.textContent = String(index + 1);
+        var name = document.createElement('span'); name.className = 'combine-item-name'; name.textContent = entry.file.name || 'file'; name.title = entry.file.name || '';
+        var meta = document.createElement('span'); meta.className = 'combine-item-meta'; meta.textContent = entry.kind + ' · ' + sizeLabel(entry.file.size);
+        li.append(num, name, meta);
+        function button(label, title, handler) {
+          var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', handler); return b;
+        }
+        li.appendChild(button('↑', 'Move up', function () { if (index > 0) { var t = files[index - 1]; files[index - 1] = files[index]; files[index] = t; render(); } }));
+        li.appendChild(button('↓', 'Move down', function () { if (index < files.length - 1) { var t = files[index + 1]; files[index + 1] = files[index]; files[index] = t; render(); } }));
+        li.appendChild(button('✕', 'Remove', function () { files.splice(index, 1); render(); statusEl.textContent = files.length ? 'File removed.' : 'No files selected yet.'; }));
+        listEl.appendChild(li);
+      });
+      combineBtn.disabled = files.length < 1;
+      clearBtn.disabled = files.length < 1;
+    }
+    async function imageToPngBytes(blob) {
+      var url = URL.createObjectURL(blob);
+      try {
+        var img = new Image();
+        img.src = url;
+        await img.decode();
+        var canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        var pngBlob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+        return new Uint8Array(await pngBlob.arrayBuffer());
+      } finally { URL.revokeObjectURL(url); }
+    }
+    async function combine() {
+      if (!window.PDFLib || !window.PDFLib.PDFDocument) { statusEl.textContent = 'The PDF library did not load. Reload the page and try again.'; return; }
+      combineBtn.disabled = true;
+      try {
+        var PDFDocument = window.PDFLib.PDFDocument;
+        var out = await PDFDocument.create();
+        var A4 = [595.28, 841.89];
+        for (var i = 0; i < files.length; i += 1) {
+          var entry = files[i];
+          statusEl.textContent = 'Adding ' + (entry.file.name || 'file') + ' (' + (i + 1) + ' of ' + files.length + ')…';
+          await new Promise(function (resolve) { setTimeout(resolve, 20); });
+          var bytes = new Uint8Array(await entry.file.arrayBuffer());
+          if (entry.kind === 'PDF') {
+            var src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+            var pages = await out.copyPages(src, src.getPageIndices());
+            pages.forEach(function (p) { out.addPage(p); });
+          } else if (entry.kind === 'PNG') {
+            var png = await out.embedPng(bytes);
+            var p1 = out.addPage(A4);
+            var s1 = p1.getSize();
+            var k1 = Math.min(s1.width / png.width, s1.height / png.height);
+            p1.drawImage(png, { x: (s1.width - png.width * k1) / 2, y: (s1.height - png.height * k1) / 2, width: png.width * k1, height: png.height * k1 });
+          } else {
+            var jpg;
+            try { jpg = await out.embedJpg(bytes); }
+            catch (e) { jpg = await out.embedPng(await imageToPngBytes(entry.file)); }
+            var p2 = out.addPage(A4);
+            var s2 = p2.getSize();
+            var k2 = Math.min(s2.width / jpg.width, s2.height / jpg.height);
+            p2.drawImage(jpg, { x: (s2.width - jpg.width * k2) / 2, y: (s2.height - jpg.height * k2) / 2, width: jpg.width * k2, height: jpg.height * k2 });
+          }
+        }
+        out.setTitle('Combined document');
+        out.setAuthor(''); out.setSubject(''); out.setKeywords([]);
+        out.setCreator('Bypass Studio'); out.setProducer('Bypass Studio');
+        var saved = await out.save({ useObjectStreams: false });
+        var blob = new Blob([saved], { type: 'application/pdf' });
+        var total = out.getPageCount();
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = 'combined.pdf'; a.rel = 'noopener';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+        statusEl.textContent = 'Done — combined ' + files.length + ' file' + (files.length === 1 ? '' : 's') + ' into 1 PDF (' + total + ' page' + (total === 1 ? '' : 's') + '). Check your downloads for combined.pdf.';
+      } catch (error) {
+        console.error('Combine failed', error);
+        statusEl.textContent = 'Could not combine those files: ' + (error && error.message ? error.message : 'unknown error') + '. Password-protected PDFs are not supported.';
+      } finally {
+        combineBtn.disabled = files.length < 1;
+      }
+    }
+    drop.addEventListener('click', function () { input.click(); });
+    drop.addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); } });
+    input.addEventListener('change', function (event) { addFiles(event.target.files); event.target.value = ''; });
+    ['dragenter', 'dragover'].forEach(function (name) { drop.addEventListener(name, function (event) { event.preventDefault(); drop.classList.add('is-dragging'); }); });
+    ['dragleave', 'drop'].forEach(function (name) { drop.addEventListener(name, function (event) { event.preventDefault(); drop.classList.remove('is-dragging'); }); });
+    drop.addEventListener('drop', function (event) { addFiles(event.dataTransfer.files); });
+    combineBtn.addEventListener('click', combine);
+    clearBtn.addEventListener('click', function () { files = []; statusEl.textContent = 'No files selected yet.'; render(); });
+    render();
+  })();
+  </script>
+</body>
+</html>

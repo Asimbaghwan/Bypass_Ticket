@@ -20,7 +20,7 @@ import {
 } from './selection.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
-import { setShapePlacementHandler } from './tools.js';
+import { setRectCoverHandler, setShapePlacementHandler } from './tools.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -124,6 +124,7 @@ function applyShapeStyle(element, model) {
   element.style.height = `${clamp(model.h, 0, 100)}%`;
   element.style.opacity = '';
   element.style.transform = '';
+  element.style.transformOrigin = '';
   element.style.border = '0';
   element.style.borderRadius = '0';
   element.style.background = 'transparent';
@@ -162,6 +163,16 @@ function applyShapeStyle(element, model) {
     element.style.background = 'transparent';
   } else if (kind === 'image') {
     element.style.background = 'transparent';
+  }
+
+  // Pages rotated after an object was placed carry a baked rotation on the
+  // object so it stays aligned with the page content in every export.
+  const pageRotation = Number(model.pageRotation) || 0;
+  const pageScale = Number(model.pageScale) || 1;
+  if (pageRotation || pageScale !== 1) {
+    const baseTilt = kind === 'stamp' ? (model.rotation ?? -6) : 0;
+    element.style.transform = `rotate(${pageRotation + baseTilt}deg) scale(${pageScale})`;
+    element.style.transformOrigin = 'center';
   }
 
   // Give inline SVGs explicit pixel dimensions so html2canvas (which renders
@@ -958,6 +969,8 @@ function updateToolButtons() {
       els.toolHint.textContent = 'Click an annotation to select · Drag to move · Shift-click to multi-select';
     } else if (state.tool === 'text') {
       els.toolHint.textContent = 'Click the document to add text · Drag to move · Shift-click to multi-select';
+    } else if (state.tool === 'edit') {
+      els.toolHint.textContent = 'Click a word to cover it and type the replacement · Works on PDF text or OCR';
     } else {
       const label = SHAPE_LABELS[state.tool] || state.tool;
       els.toolHint.textContent = `${label} tool active — click the page to place it · Drag to move · Corner to resize`;
@@ -1072,6 +1085,11 @@ function setupToolbarWiring() {
         setTool('text');
         return;
       }
+      if (key === 'e') {
+        event.preventDefault();
+        setTool('edit');
+        return;
+      }
       if (key === 's') {
         event.preventDefault();
         if (els.signatureBtn) els.signatureBtn.click();
@@ -1118,6 +1136,8 @@ setShapePlacementHandler((tool, pageWrapper, layoutX, layoutY) => {
   if (element) showToast(`${SHAPE_LABELS[tool] || 'Shape'} added — drag to move, corner to resize.`, { duration: 1800 });
   return element;
 });
+
+setRectCoverHandler((model) => createShape(model, { commit: false, select: false }));
 
 on('doc:changed', scheduleRender);
 on('doc:loaded', () => {

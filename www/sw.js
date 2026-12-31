@@ -1,7 +1,9 @@
 /* Bypass Document Studio — offline service worker.
    Precaches the app shell, PDF renderer, export libraries, fonts and the
    bundled OCR engine + English/Hindi language data. */
-const VERSION = 'bypass-v10';
+const VERSION = 'bypass-v11';
+const OCR_CACHE = 'bypass-ocr-packs-v1';
+const OCR_TESSDATA_ORIGIN = 'https://tessdata.projectnaptha.com';
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const SHELL_PATH = `${SCOPE_PATH}index.html`;
 const PRECACHE = [
@@ -9,6 +11,12 @@ const PRECACHE = [
   './index.html',
   './privacy.html',
   './terms.html',
+  './tools.html',
+  './combine-pdf.html',
+  './redact-pdf-offline.html',
+  './sign-pdf-offline.html',
+  './hindi-typing-on-pdf.html',
+  './invoice-field-extractor.html',
   './favicon.svg',
   './manifest.webmanifest',
   './css/fonts.css',
@@ -24,12 +32,15 @@ const PRECACHE = [
   './js/document.js',
   './js/dom.js',
   './js/export.js',
+  './js/forms.js',
   './js/history.js',
+  './js/i18n.js',
   './js/install.js',
   './js/main.js',
   './js/minibar.js',
   './js/modal.js',
   './js/objects.js',
+  './js/pageops.js',
   './js/pages.js',
   './js/panels.js',
   './js/presets.js',
@@ -48,6 +59,8 @@ const PRECACHE = [
   './vendor/pdfjs/pdf.worker.min.js',
   './vendor/html2canvas.min.js',
   './vendor/jspdf.umd.min.js',
+  './vendor/pdf-lib.min.js',
+  './vendor/jszip.min.js',
   './vendor/tesseract/tesseract.min.js',
   './vendor/tesseract/worker.min.js',
   './vendor/tesseract/tesseract-core-simd.wasm.js',
@@ -84,7 +97,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter((key) => key !== VERSION && key !== OCR_CACHE)
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -103,6 +120,25 @@ function isAppShellNavigation(url) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
+  // OCR language packs: persistent cache-first so a downloaded pack keeps
+  // working offline even after the app shell cache is upgraded.
+  if (url.origin === OCR_TESSDATA_ORIGIN && request.method === 'GET') {
+    event.respondWith(
+      caches.open(OCR_CACHE).then((cache) =>
+        cache.match(request).then(
+          (cached) =>
+            cached ||
+            fetch(request).then((response) => {
+              if (response && response.ok) {
+                cache.put(request, response.clone()).catch(() => {});
+              }
+              return response;
+            }),
+        ),
+      ),
+    );
+    return;
+  }
   if (!isCacheable(request, url)) return;
   // Never intercept range requests (PDF.js worker uses them for some fetches).
   if (request.headers.has('range')) return;

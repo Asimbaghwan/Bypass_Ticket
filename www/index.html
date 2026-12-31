@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#080b14">
   <title>Bypass — Document Studio</title>
-  <meta name="description" content="Upload a PDF or image, add editable text, shapes, signatures and redactions, detect invoice fields, and export clean PDFs or images — offline-ready in your browser.">
+  <meta name="description" content="Offline PDF studio: edit text, add Hindi typing, shapes, signatures and redactions, fill PDF forms, manage pages, detect invoice fields, and export searchable OCR PDFs, ZIPs or clean images — files stay on your device.">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,6 +18,8 @@
   <script src="./vendor/pdfjs/pdf.min.js" defer></script>
   <script src="./vendor/html2canvas.min.js" defer></script>
   <script src="./vendor/jspdf.umd.min.js" defer></script>
+  <script src="./vendor/pdf-lib.min.js" defer></script>
+  <script src="./vendor/jszip.min.js" defer></script>
   <script src="./vendor/tesseract/tesseract.min.js" defer></script>
   <script src="./js/transliterate.js" defer></script>
   <script type="module" src="./js/main.js"></script>
@@ -59,6 +61,14 @@
           <li aria-hidden="true" class="text-slate-700">•</li>
           <li>Works offline</li>
         </ul>
+        <nav class="landing-tools" aria-label="Quick tools">
+          <a href="./tools.html">All tools</a>
+          <a href="./combine-pdf.html">Combine PDFs</a>
+          <a href="./redact-pdf-offline.html">Redact</a>
+          <a href="./sign-pdf-offline.html">Sign</a>
+          <a href="./hindi-typing-on-pdf.html">Hindi typing</a>
+          <a href="./invoice-field-extractor.html">Invoice fields</a>
+        </nav>
 
         <div class="my-8 flex items-center gap-4">
           <span class="h-px flex-1 bg-white/[.08]"></span>
@@ -123,6 +133,14 @@
           <span aria-hidden="true">·</span>
           <a href="mailto:asimbaghwan2804@gmail.com?subject=Bypass%20Studio%20support" class="text-slate-500 underline decoration-slate-700 underline-offset-2 hover:text-slate-300">Help &amp; contact</a>
         </span>
+        <label class="lang-picker" for="langSelect">
+          <span class="sr-only">Language</span>
+          <select id="langSelect" aria-label="Interface language">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="ar">العربية</option>
+          </select>
+        </label>
       </footer>
     </div>
   </main>
@@ -179,12 +197,14 @@
             <button type="button" class="export-option" role="menuitem" data-export="pdf-a4-l"><span>A4 · Landscape</span><small>297 × 210 mm</small></button>
             <button type="button" class="export-option" role="menuitem" data-export="pdf-letter-p"><span>Letter · Portrait</span><small>8.5 × 11 in</small></button>
             <button type="button" class="export-option" role="menuitem" data-export="pdf-letter-l"><span>Letter · Landscape</span><small>11 × 8.5 in</small></button>
+            <button type="button" class="export-option" role="menuitem" data-export="pdf-searchable"><span>Searchable PDF · OCR</span><small>Adds an invisible text layer · A4 portrait</small></button>
             <p class="export-menu-heading">Images</p>
             <div class="export-menu-grid">
               <button type="button" class="export-option export-option--compact" role="menuitem" data-export="png-current"><span>PNG · Current page</span></button>
               <button type="button" class="export-option export-option--compact" role="menuitem" data-export="png-all"><span>PNG · All pages</span></button>
               <button type="button" class="export-option export-option--compact" role="menuitem" data-export="jpg-current"><span>JPG · Current page</span></button>
               <button type="button" class="export-option export-option--compact" role="menuitem" data-export="jpg-all"><span>JPG · All pages</span></button>
+              <button type="button" class="export-option export-option--compact" role="menuitem" data-export="zip-jpg"><span>ZIP · All pages (JPG)</span></button>
             </div>
             <p class="export-menu-heading">More</p>
             <button type="button" class="export-option" role="menuitem" data-export="print"><span>Print</span><small>Open the system print dialog</small></button>
@@ -216,6 +236,7 @@
       </section>
       <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" class="hidden">
       <p id="fileError" class="mx-auto mt-3 hidden max-w-[780px] text-sm font-medium text-rose-600" role="alert"></p>
+      <p class="upload-tools-link">Need to merge files first? <a href="./combine-pdf.html">Combine PDFs &amp; images</a></p>
 
       <!-- ── Floating tool dock: tools + contextual properties ─────── -->
       <div id="toolDock" class="tool-dock hidden">
@@ -226,6 +247,9 @@
             </button>
             <button type="button" class="tool-button is-active" data-tool="text" aria-pressed="true" data-tip="Text tool" data-tip-key="T" aria-label="Text tool">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 6h14M12 6v13M9 19h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            </button>
+            <button type="button" class="tool-button" data-tool="edit" aria-pressed="false" data-tip="Edit text" data-tip-key="E" aria-label="Edit text tool">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m13.5 6.5 4 4M4 20l3.2-.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </button>
             <button id="signatureBtn" type="button" class="tool-button tool-button--action" data-tip="Signature" data-tip-key="S" aria-label="Signature">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 17c3-1 4-8 7-8 2 0 2 5 4 5 2 0 3-4 5-4M4 20h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -356,18 +380,18 @@
         <select id="ocrLanguage" class="ocr-select" aria-label="OCR language for word matching">
           <option value="eng" selected>OCR: English (offline)</option>
           <option value="hin">OCR: Hindi (offline)</option>
-          <option value="spa">OCR: Spanish (offline)</option>
-          <option value="fra">OCR: French (offline)</option>
-          <option value="deu">OCR: German (offline)</option>
-          <option value="por">OCR: Portuguese (offline)</option>
-          <option value="ita">OCR: Italian (offline)</option>
-          <option value="rus">OCR: Russian (offline)</option>
-          <option value="ara">OCR: Arabic (offline)</option>
-          <option value="ben">OCR: Bengali (offline)</option>
-          <option value="tam">OCR: Tamil (offline)</option>
-          <option value="tel">OCR: Telugu (offline)</option>
-          <option value="urd">OCR: Urdu (offline)</option>
-          <option value="chi_sim">OCR: Chinese (offline)</option>
+          <option value="spa">OCR: Spanish (downloads once)</option>
+          <option value="fra">OCR: French (downloads once)</option>
+          <option value="deu">OCR: German (downloads once)</option>
+          <option value="por">OCR: Portuguese (downloads once)</option>
+          <option value="ita">OCR: Italian (downloads once)</option>
+          <option value="rus">OCR: Russian (downloads once)</option>
+          <option value="ara">OCR: Arabic (downloads once)</option>
+          <option value="ben">OCR: Bengali (downloads once)</option>
+          <option value="tam">OCR: Tamil (downloads once)</option>
+          <option value="tel">OCR: Telugu (downloads once)</option>
+          <option value="urd">OCR: Urdu (downloads once)</option>
+          <option value="chi_sim">OCR: Chinese (downloads once)</option>
         </select>
       </label>
       <span class="view-divider" aria-hidden="true"></span>
@@ -421,7 +445,35 @@
             <h2 class="side-panel-title">Pages</h2>
             <button type="button" id="pagesClose" class="modal-x" data-close-panel aria-label="Close pages panel">×</button>
           </div>
+          <div class="pages-toolbar">
+            <button type="button" id="addBlankPageBtn" class="btn-soft btn-sm">+ Blank page</button>
+            <button type="button" id="mergePdfBtn" class="btn-soft btn-sm">Merge PDF / image…</button>
+            <input id="mergeInput" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" class="hidden" multiple>
+          </div>
+          <div class="pages-range" role="group" aria-label="Extract a page range as PDF">
+            <span class="pages-range-label">Export pages</span>
+            <input id="extractFrom" type="number" min="1" value="1" inputmode="numeric" aria-label="First page to export">
+            <span aria-hidden="true">–</span>
+            <input id="extractTo" type="number" min="1" value="1" inputmode="numeric" aria-label="Last page to export">
+            <button type="button" id="extractPagesBtn" class="btn-primary btn-sm">PDF</button>
+          </div>
+          <p class="panel-hint pages-hint">Use the small buttons under a page to move, rotate, duplicate or delete it.</p>
           <div id="pagesList" class="pages-list"></div>
+          <div class="export-extras" aria-label="Export extras">
+            <p class="export-extras-title">Added on export</p>
+            <label class="extra-toggle"><input type="checkbox" id="extraPageNumbers"> Page numbers</label>
+            <label class="extra-field"><span>Watermark</span>
+              <input id="extraWatermarkText" type="text" maxlength="48" placeholder="e.g. COPY" autocomplete="off">
+            </label>
+            <label class="extra-field"><span>Header / footer</span>
+              <select id="extraHeaderFooter">
+                <option value="none">None</option>
+                <option value="confidential">CONFIDENTIAL header</option>
+                <option value="draft">DRAFT header</option>
+                <option value="date">File name + date</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         <!-- Objects -->
@@ -619,6 +671,14 @@
         <button type="button" class="modal-x" data-close-modal aria-label="Close help">×</button>
       </div>
       <div class="modal-body help-body">
+        <div class="help-lang-row">
+          <label for="langSelectHelp">Interface language</label>
+          <select id="langSelectHelp" class="field-select">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="ar">العربية</option>
+          </select>
+        </div>
         <section class="help-support" aria-labelledby="helpSupportTitle">
           <div class="help-support-copy">
             <h3 id="helpSupportTitle" class="modal-subtitle">Need help?</h3>

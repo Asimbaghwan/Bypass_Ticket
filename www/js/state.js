@@ -27,6 +27,7 @@ export const state = {
   clipboard: null,
   isRestoring: false,
   ocrLanguage: 'eng',
+  exportExtras: { pageNumbers: false, watermark: '', headerFooter: 'none' },
   pageSizePreset: 'a4-portrait',
   batchFiles: [],
   projectCreatedAt: null,
