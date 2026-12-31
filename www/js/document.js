@@ -1,3 +1,4 @@
+import { dismissBanner, showBanner } from './banners.js';
 import { emit } from './bus.js';
 import { PDF_PAGE_WIDTH } from './config.js';
 import { els } from './dom.js';
@@ -6,7 +7,40 @@ import { showToast } from './toast.js';
 import { refreshZoomLayout, resetZoom } from './zoom.js';
 
 const BUNDLED_OCR_LANGUAGES = new Set(['eng', 'hin']);
+const OCR_LANGUAGE_LABELS = {
+  eng: 'English',
+  hin: 'Hindi',
+  spa: 'Spanish',
+  fra: 'French',
+  deu: 'German',
+  por: 'Portuguese',
+  ita: 'Italian',
+  rus: 'Russian',
+  ara: 'Arabic',
+  ben: 'Bengali',
+  tam: 'Tamil',
+  tel: 'Telugu',
+  urd: 'Urdu',
+  chi_sim: 'Chinese (Simplified)',
+};
+const OCR_PACK_BANNER_ID = 'ocr-pack';
+const NO_TEXT_BANNER_ID = 'no-embedded-text';
 let onDocumentCleared = null;
+
+function ocrLanguageLabel(language) {
+  return OCR_LANGUAGE_LABELS[language] || String(language || 'English').toUpperCase();
+}
+
+function documentHasEmbeddedText() {
+  return getPageWrappers().some((wrapper) => {
+    const layout = pdfTextLayouts.get(wrapper);
+    return Boolean(
+      layout &&
+        Array.isArray(layout.items) &&
+        layout.items.some((item) => item && typeof item.str === 'string' && item.str.trim()),
+    );
+  });
+}
 
 /** Register a callback that runs whenever the current document is cleared. */
 export function setOnDocumentCleared(callback) {
@@ -51,9 +85,14 @@ export function clearDocument() {
   if (typeof onDocumentCleared === 'function') onDocumentCleared();
   els.exportPdf.disabled = true;
   if (els.annotationToolbar) els.annotationToolbar.classList.add('hidden');
+  if (els.toolDock) els.toolDock.classList.add('hidden');
+  if (els.viewBar) els.viewBar.classList.add('hidden');
+  if (els.editorScreen) els.editorScreen.classList.remove('has-document');
   els.backToUpload.classList.add('hidden');
   els.documentWorkspace.classList.add('hidden');
   if (els.exportMenu) els.exportMenu.classList.add('hidden');
+  dismissBanner(OCR_PACK_BANNER_ID);
+  dismissBanner(NO_TEXT_BANNER_ID);
   resetZoom();
   emit('doc:cleared');
 }
@@ -69,6 +108,9 @@ function showDocument(file) {
   els.uploadZone.classList.add('hidden');
   els.documentWorkspace.classList.remove('hidden');
   els.annotationToolbar.classList.remove('hidden');
+  if (els.toolDock) els.toolDock.classList.remove('hidden');
+  if (els.viewBar) els.viewBar.classList.remove('hidden');
+  if (els.editorScreen) els.editorScreen.classList.add('has-document');
   els.backToUpload.classList.remove('hidden');
   els.exportPdf.disabled = false;
   els.fileName.textContent = file.name;
@@ -246,6 +288,25 @@ export async function loadDocument(file, options = {}) {
       isPdf: result.isPdf,
       projectId: options.projectId || null,
     });
+    if (result.isPdf && !documentHasEmbeddedText()) {
+      const label = ocrLanguageLabel(state.ocrLanguage);
+      showBanner({
+        id: NO_TEXT_BANNER_ID,
+        tone: 'info',
+        duration: 10000,
+        message: 'No embedded text in this PDF — switched to OCR',
+        detail: `Click a word to match its size and position${label ? ` using ${label} OCR` : ''}. Smart fields can scan pages for invoice data.`,
+        actions: [
+          {
+            label: 'Open Smart fields',
+            primary: true,
+            onClick: () => {
+              if (els.smartBtn) els.smartBtn.click();
+            },
+          },
+        ],
+      });
+    }
     return true;
   } catch (error) {
     console.error('Unable to load the selected document.', error);
@@ -256,7 +317,7 @@ export async function loadDocument(file, options = {}) {
   }
 }
 
-export function initializeOcrWorker(language = state.ocrLanguage) {
+export function initializeOcrWorker(language = state.ocrLanguage, { announce = false } = {}) {
   const lang = language || 'eng';
   if (state.ocrWorkerPromise && state.ocrWorkerLanguage === lang) {
     return state.ocrWorkerPromise;
@@ -265,6 +326,7 @@ export function initializeOcrWorker(language = state.ocrLanguage) {
     stopOcrWorker();
   }
   state.ocrLanguage = lang;
+  const bundled = BUNDLED_OCR_LANGUAGES.has(lang);
   if (!window.Tesseract || typeof window.Tesseract.createWorker !== 'function') {
     console.error('Tesseract.js did not load. OCR is unavailable; text will use default size.');
     return Promise.resolve(null);
@@ -272,7 +334,22 @@ export function initializeOcrWorker(language = state.ocrLanguage) {
 
   const generation = state.ocrWorkerGeneration;
   const base = document.baseURI;
-  const bundled = BUNDLED_OCR_LANGUAGES.has(lang);
+  const label = ocrLanguageLabel(lang);
+  if (!bundled || announce) {
+    showBanner({
+      id: OCR_PACK_BANNER_ID,
+      tone: 'progress',
+      sticky: true,
+      dismissible: false,
+      message: bundled
+        ? `Loading bundled OCR pack: ${label}…`
+        : `Downloading OCR language pack: ${label}…`,
+      detail: bundled
+        ? 'Stored on this device and ready offline.'
+        : 'One-time download · cached for offline use once it finishes.',
+      progress: bundled ? undefined : null,
+    });
+  }
   const options = {
     workerPath: new URL('./vendor/tesseract/worker.min.js', base).href,
     corePath: new URL('./vendor/tesseract/', base).href,
@@ -290,6 +367,7 @@ export function initializeOcrWorker(language = state.ocrLanguage) {
         return null;
       }
       state.ocrWorker = worker;
+      if (state.ocrWorkerLanguage === lang) dismissBanner(OCR_PACK_BANNER_ID);
       return worker;
     })
     .catch((error) => {
@@ -297,9 +375,25 @@ export function initializeOcrWorker(language = state.ocrLanguage) {
         state.ocrWorkerPromise = null;
         state.ocrWorkerLanguage = null;
       }
+      dismissBanner(OCR_PACK_BANNER_ID);
       console.error('Unable to initialize the document OCR worker.', error);
-      showToast('OCR language could not load. Check your connection or pick a bundled language.', {
-        type: 'error',
+      showBanner({
+        id: 'ocr-pack-error',
+        tone: 'error',
+        duration: 9000,
+        message: `OCR language pack${label ? ` for ${label}` : ''} could not load`,
+        detail: 'Check your connection or pick English/Hindi, which are bundled for offline use.',
+        actions: [
+          {
+            label: 'Use English',
+            primary: true,
+            onClick: () => {
+              if (!els.ocrLanguage) return;
+              els.ocrLanguage.value = 'eng';
+              els.ocrLanguage.dispatchEvent(new Event('change', { bubbles: true }));
+            },
+          },
+        ],
       });
       return null;
     });
@@ -356,7 +450,7 @@ if (els.ocrLanguage) {
     state.ocrLanguage = language;
     syncTransliterationLanguage(language);
     state.ocrWorkerPromise = null;
-    const worker = await initializeOcrWorker(language);
+    const worker = await initializeOcrWorker(language, { announce: true });
     if (worker) {
       const rawLabel = event.target.options[event.target.selectedIndex]?.textContent || language;
       const label = rawLabel.replace(/^OCR:\s*/i, '').replace(/\s*\(.*\)\s*$/, '').trim() || language;

@@ -5,6 +5,7 @@ import {
   OCR_UPSCALE,
   PDF_PAGE_WIDTH,
 } from './config.js';
+import { isTextBorderOn, refreshContextBar, setSwatch } from './contextbar.js';
 import { els } from './dom.js';
 import {
   getDocumentSource,
@@ -51,47 +52,173 @@ function updateDeleteAvailability() {
   els.deleteAnnotation.disabled = !state.activeAnnotation && getSelection().length === 0;
 }
 
+// ---------------------------------------------------------------------------
+// Live phonetic preview chip (shown beside the active text box while typing)
+// ---------------------------------------------------------------------------
+
+function getTransliterationDirection(language) {
+  const engine = getTransliterationEngine();
+  if (!engine || typeof engine.getLanguageDirectionAndFont !== 'function') return 'ltr';
+  const info = engine.getLanguageDirectionAndFont(language);
+  return info && info.dir === 'rtl' ? 'rtl' : 'ltr';
+}
+
+export function hidePhoneticChip() {
+  const chip = els.phoneticChip;
+  if (!chip) return;
+  chip.classList.add('hidden');
+}
+
+function positionPhoneticChip(anchor) {
+  const chip = els.phoneticChip;
+  if (!chip || chip.classList.contains('hidden') || !anchor) return;
+  const rect = anchor.getBoundingClientRect();
+  const box = chip.getBoundingClientRect();
+  const width = box.width || 160;
+  const height = box.height || 30;
+  let top = rect.top - height - 10;
+  const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left));
+  const mini = els.selectionMiniBar;
+  if (mini && !mini.classList.contains('hidden')) {
+    const miniRect = mini.getBoundingClientRect();
+    const overlapsHorizontally = left < miniRect.right + 8 && left + width > miniRect.left - 8;
+    const overlapsVertically = top + height > miniRect.top - 4 && top < miniRect.bottom + 4;
+    if (overlapsHorizontally && overlapsVertically) top = miniRect.top - height - 8;
+    else if (overlapsHorizontally && top + height > miniRect.top - 4) top = miniRect.top - height - 8;
+  }
+  if (top < 68) top = rect.bottom + 10;
+  top = Math.max(8, Math.min(window.innerHeight - height - 8, top));
+  chip.style.left = `${Math.round(left)}px`;
+  chip.style.top = `${Math.round(top)}px`;
+}
+
+function renderPhoneticChip(annotation, typed, converted, direction) {
+  const chip = els.phoneticChip;
+  if (!chip) return;
+  chip.replaceChildren();
+  const source = document.createElement('span');
+  source.className = 'phonetic-source';
+  source.textContent = typed;
+  const arrow = document.createElement('span');
+  arrow.className = 'phonetic-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '→';
+  const result = document.createElement('span');
+  result.className = 'phonetic-result';
+  result.textContent = converted;
+  result.dir = direction;
+  const badge = document.createElement('span');
+  badge.className = 'phonetic-dir';
+  badge.textContent = direction.toUpperCase();
+  chip.append(source, arrow, result, badge);
+  chip.classList.remove('hidden');
+  positionPhoneticChip(annotation);
+}
+
+function updatePhoneticChip(annotation) {
+  const chip = els.phoneticChip;
+  if (!chip) return;
+  const language = state.ocrLanguage || 'eng';
+  const engine = getTransliterationEngine();
+  const textElement = annotation?.querySelector('.annotation-text');
+  const active =
+    annotation &&
+    annotation.isConnected &&
+    textElement &&
+    (textElement === document.activeElement || textElement.classList.contains('is-editing'));
+  if (!engine || !active || language === 'eng') {
+    hidePhoneticChip();
+    return;
+  }
+  const content = textElement.textContent || '';
+  const trailing = content.match(/[A-Za-z][A-Za-z'-]*$/);
+  let typed = '';
+  let converted = '';
+  if (trailing) {
+    typed = trailing[0];
+    converted = engine.convertPhonetic(typed, language);
+    if (typeof converted !== 'string' || !converted) {
+      hidePhoneticChip();
+      return;
+    }
+    // Remember the conversion so the chip stays visible after the engine
+    // swaps the Latin word for its native-script result.
+    annotation._phoneticLast = { typed, converted, language };
+  } else {
+    const last = annotation._phoneticLast;
+    if (
+      !last ||
+      last.language !== language ||
+      !last.converted ||
+      !content.trimEnd().endsWith(last.converted)
+    ) {
+      hidePhoneticChip();
+      return;
+    }
+    typed = last.typed;
+    converted = last.converted;
+  }
+  renderPhoneticChip(annotation, typed, converted, getTransliterationDirection(language));
+}
+
 /** Reset annotation state when the document is cleared. */
 export function resetAnnotations() {
   state.activeAnnotation = null;
   clearSelection();
+  hidePhoneticChip();
   if (els.deleteAnnotation) els.deleteAnnotation.disabled = true;
   if (els.boldText) els.boldText.setAttribute('aria-pressed', 'false');
+  refreshContextBar();
 }
 
 export function setActiveAnnotation(annotation, { preserveSelection = false } = {}) {
   state.activeAnnotation = annotation || null;
   if (annotation && !preserveSelection) selectOnly(annotation);
   updateDeleteAvailability();
-  if (!annotation) return;
+  if (!annotation) {
+    hidePhoneticChip();
+    refreshContextBar();
+    return;
+  }
   const text = annotation.querySelector('.annotation-text');
-  if (!text) return;
+  if (!text) {
+    refreshContextBar();
+    return;
+  }
 
   const family = text.style.fontFamily.split(',')[0].replace(/['"]/g, '').trim() || 'Arial';
-  els.fontName.value = Array.from(els.fontName.options).some(
-    (option) => option.value === family,
-  )
-    ? family
-    : 'Arial';
-
-  els.fontSize.querySelectorAll('option[data-custom-size="true"]').forEach((option) => option.remove());
-  const fontSize = text.style.fontSize.replace('px', '') || '16';
-  if (!Array.from(els.fontSize.options).some((option) => option.value === fontSize)) {
-    const rounded = Math.round(Number.parseFloat(fontSize) * 10) / 10;
-    const customOption = new Option(`${Number.isFinite(rounded) ? rounded : fontSize} px`, fontSize);
-    customOption.dataset.customSize = 'true';
-    els.fontSize.add(customOption);
+  if (els.fontName) {
+    els.fontName.value = Array.from(els.fontName.options).some(
+      (option) => option.value === family,
+    )
+      ? family
+      : 'Arial';
   }
-  els.fontSize.value = fontSize;
+
+  if (els.fontSize) {
+    els.fontSize.querySelectorAll('option[data-custom-size="true"]').forEach((option) => option.remove());
+    const fontSize = text.style.fontSize.replace('px', '') || '16';
+    if (!Array.from(els.fontSize.options).some((option) => option.value === fontSize)) {
+      const rounded = Math.round(Number.parseFloat(fontSize) * 10) / 10;
+      const customOption = new Option(`${Number.isFinite(rounded) ? rounded : fontSize} px`, fontSize);
+      customOption.dataset.customSize = 'true';
+      els.fontSize.add(customOption);
+    }
+    els.fontSize.value = fontSize;
+  }
 
   const rgb = text.style.color.match(/\d+/g);
   if (rgb && rgb.length >= 3) {
-    els.textColor.value = `#${rgb
-      .slice(0, 3)
-      .map((part) => Number(part).toString(16).padStart(2, '0'))
-      .join('')}`;
+    setSwatch(
+      els.textColor,
+      `#${rgb
+        .slice(0, 3)
+        .map((part) => Number(part).toString(16).padStart(2, '0'))
+        .join('')}`,
+    );
   }
-  els.boldText.setAttribute('aria-pressed', text.style.fontWeight === '700' ? 'true' : 'false');
+  if (els.boldText) els.boldText.setAttribute('aria-pressed', text.style.fontWeight === '700' ? 'true' : 'false');
+  refreshContextBar();
 }
 
 export function deleteAnnotation(annotation) {
@@ -128,11 +255,16 @@ function attachAnnotationBehavior(annotation, text) {
   text.addEventListener('focus', () => {
     text.classList.add('is-editing');
     setActiveAnnotation(annotation);
+    updatePhoneticChip(annotation);
   });
-  text.addEventListener('blur', () => text.classList.remove('is-editing'));
+  text.addEventListener('blur', () => {
+    text.classList.remove('is-editing');
+    hidePhoneticChip();
+  });
   text.addEventListener('input', () => {
     text.dataset.userEdited = 'true';
-    notifyDocChanged('debounce');
+    notifyDocChanged('debounce', 'text edit');
+    updatePhoneticChip(annotation);
   });
   text.addEventListener('beforeinput', () => {
     text.dataset.userEdited = 'true';
@@ -769,8 +901,102 @@ els.canvasContainer.addEventListener('click', (event) => {
 function getTextStyleTargets() {
   const selected = getSelection().filter((element) => element.classList.contains('annotation'));
   if (selected.length) return selected;
-  return state.activeAnnotation ? [state.activeAnnotation] : [];
+  return state.activeAnnotation && state.activeAnnotation.isConnected ? [state.activeAnnotation] : [];
 }
+
+function focusActiveText() {
+  if (!state.activeAnnotation) return;
+  const text = state.activeAnnotation.querySelector('.annotation-text');
+  if (text) text.focus();
+}
+
+if (els.textBgColor) {
+  els.textBgColor.addEventListener('input', (event) => {
+    const targets = getTextStyleTargets();
+    if (!targets.length) return;
+    const color = event.target.value;
+    setSwatch(els.textBgColor, color);
+    targets.forEach((annotation) => {
+      const text = annotation.querySelector('.annotation-text');
+      if (text) text.style.backgroundColor = color;
+    });
+    notifyDocChanged('debounce', 'background');
+  });
+}
+
+if (els.textBorderToggle) {
+  els.textBorderToggle.addEventListener('click', () => {
+    const targets = getTextStyleTargets();
+    if (!targets.length) return;
+    const reference =
+      (state.activeAnnotation && state.activeAnnotation.querySelector('.annotation-text')) ||
+      targets[0].querySelector('.annotation-text');
+    const nextOn = !isTextBorderOn(reference);
+    const borderColor = (els.textBorderColor && els.textBorderColor.value) || '#4f46e5';
+    targets.forEach((annotation) => {
+      const text = annotation.querySelector('.annotation-text');
+      if (!text) return;
+      if (nextOn) {
+        text.style.border = `1.5px solid ${borderColor}`;
+        if (!text.style.borderRadius) text.style.borderRadius = '4px';
+      } else {
+        text.style.border = 'none';
+      }
+    });
+    els.textBorderToggle.setAttribute('aria-pressed', nextOn ? 'true' : 'false');
+    focusActiveText();
+    notifyDocChanged('commit', 'border');
+  });
+}
+
+if (els.textBorderColor) {
+  els.textBorderColor.addEventListener('input', (event) => {
+    const targets = getTextStyleTargets();
+    if (!targets.length) return;
+    const color = event.target.value;
+    setSwatch(els.textBorderColor, color);
+    targets.forEach((annotation) => {
+      const text = annotation.querySelector('.annotation-text');
+      if (!text) return;
+      if (isTextBorderOn(text)) {
+        text.style.borderColor = color;
+      } else {
+        text.style.border = `1.5px solid ${color}`;
+        if (!text.style.borderRadius) text.style.borderRadius = '4px';
+      }
+    });
+    if (els.textBorderToggle) els.textBorderToggle.setAttribute('aria-pressed', 'true');
+    notifyDocChanged('debounce', 'border color');
+  });
+}
+
+function applyTextDirection(direction) {
+  const targets = getTextStyleTargets();
+  if (!targets.length) return;
+  targets.forEach((annotation) => {
+    const text = annotation.querySelector('.annotation-text');
+    if (!text) return;
+    annotation.dir = direction;
+    annotation.style.direction = direction;
+    text.dir = direction;
+    text.style.direction = direction;
+    text.style.textAlign = direction === 'rtl' ? 'right' : 'left';
+  });
+  if (els.textDirLtr) els.textDirLtr.setAttribute('aria-pressed', direction === 'ltr' ? 'true' : 'false');
+  if (els.textDirRtl) els.textDirRtl.setAttribute('aria-pressed', direction === 'rtl' ? 'true' : 'false');
+  focusActiveText();
+  notifyDocChanged('commit', 'direction');
+}
+
+if (els.textDirLtr) els.textDirLtr.addEventListener('click', () => applyTextDirection('ltr'));
+if (els.textDirRtl) els.textDirRtl.addEventListener('click', () => applyTextDirection('rtl'));
+
+window.addEventListener('resize', () => {
+  if (!els.phoneticChip || els.phoneticChip.classList.contains('hidden')) return;
+  if (state.activeAnnotation && state.activeAnnotation.isConnected) {
+    positionPhoneticChip(state.activeAnnotation);
+  }
+});
 
 els.fontName.addEventListener('change', (event) => {
   const targets = getTextStyleTargets();

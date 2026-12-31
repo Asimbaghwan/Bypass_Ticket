@@ -24,9 +24,9 @@
 
 ### Screenshots
 
-| Landing / demo entry | Editor with word-matched annotation |
+| Landing / demo entry | Redesigned editor — tool dock, contextual properties, live phonetic preview |
 |---|---|
-| ![Landing page with Try demo](docs/screenshots/landing.png) | ![Editor with an annotation snapped to a PDF word](docs/screenshots/editor.png) |
+| ![Landing page with Try demo](docs/screenshots/landing.png) | ![Editor with floating tool dock, contextual properties bar, phonetic preview chip and selection mini-toolbar](docs/screenshots/editor.png) |
 
 ---
 
@@ -68,7 +68,7 @@ and has no backend; see [Google Sign-In setup](#google-sign-in-setup).
    highlighted, and the guide hides itself inside native/desktop apps or when already installed.
 2. **PWA install prompt** — captures `beforeinstallprompt`, shows a one-tap **Install app on this device**
    button when the browser offers it, listens for `appinstalled`, and detects standalone / iOS Safari /
-   native shells. The service worker version is bumped to `bypass-v9` (51 precached entries). Only
+   native shells. The service worker version is bumped to `bypass-v10` (55 precached entries). Only
    root/index navigations update the cached app shell, so opening Privacy/Terms offline still returns
    the right page and the app shell stays intact.
 3. **Electron desktop apps** — Windows `.exe`, macOS `.dmg` (Apple Silicon + Intel) and Linux AppImage /
@@ -90,6 +90,12 @@ and has no backend; see [Google Sign-In setup](#google-sign-in-setup).
    landing screen offers **Try demo — no sign-in** so anyone can use the full editor without an OAuth
    account. Google Identity Services is loaded only after clicking **Continue with Google**, and
    Privacy/Terms use the same bundled fonts as the app so they work fully offline.
+8. **Redesigned editing workspace** — a compact top app bar (editable filename, undo/redo with action
+   names, export), a floating tool dock with shortcut tooltips (`V` Select, `T` Text, `S` Signature,
+   `H` Highlight, `W` Whiteout), a contextual text/shape properties bar, a collapsible
+   Pages/Objects/Smart fields/Projects/Batch drawer, a bottom OCR + zoom pill, a live phonetic preview
+   chip with script direction, a Duplicate/Delete mini-toolbar above the selection, and non-blocking
+   progress/result banners for OCR language packs, smart-field detection and PDF/image exports.
 
 ---
 

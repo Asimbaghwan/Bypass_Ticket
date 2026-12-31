@@ -1,7 +1,7 @@
 /* Bypass Document Studio — offline service worker.
    Precaches the app shell, PDF renderer, export libraries, fonts and the
    bundled OCR engine + English/Hindi language data. */
-const VERSION = 'bypass-v9';
+const VERSION = 'bypass-v10';
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const SHELL_PATH = `${SCOPE_PATH}index.html`;
 const PRECACHE = [
@@ -15,16 +15,19 @@ const PRECACHE = [
   './css/styles.css',
   './js/annotations.js',
   './js/auth.js',
+  './js/banners.js',
   './js/batch.js',
   './js/bus.js',
   './js/capture.js',
   './js/config.js',
+  './js/contextbar.js',
   './js/document.js',
   './js/dom.js',
   './js/export.js',
   './js/history.js',
   './js/install.js',
   './js/main.js',
+  './js/minibar.js',
   './js/modal.js',
   './js/objects.js',
   './js/pages.js',
@@ -37,6 +40,7 @@ const PRECACHE = [
   './js/state.js',
   './js/tools.js',
   './js/toast.js',
+  './js/tooltips.js',
   './js/transliterate.js',
   './js/ui.js',
   './js/zoom.js',

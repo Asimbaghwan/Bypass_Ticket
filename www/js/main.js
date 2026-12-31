@@ -1,3 +1,4 @@
+import './contextbar.js';
 import './export.js';
 import {
   configureGoogleSignIn,
@@ -11,8 +12,10 @@ import { on } from './bus.js';
 import { resetWorkspace, setOnDocumentCleared } from './document.js';
 import { els } from './dom.js';
 import './history.js';
+import './minibar.js';
 import './objects.js';
 import './pages.js';
+import { closeSidePanels } from './panels.js';
 import './presets.js';
 import './projects.js';
 import './signature.js';
@@ -50,7 +53,8 @@ on('doc:loaded', () => {
   if (els.editorScreen) els.editorScreen.classList.add('has-document');
 });
 on('doc:cleared', () => {
-  if (els.editorScreen) els.editorScreen.classList.remove('has-document');
+  if (els.editorScreen) els.editorScreen.classList.remove('has-document', 'drawer-open');
+  closeSidePanels();
 });
 
 // Restore a previously saved profile or demo session without loading Google.

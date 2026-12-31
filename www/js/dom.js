@@ -59,15 +59,33 @@ export const els = {
   pageInput: byId('pageInput'),
   pageCount: byId('pageCount'),
 
-  // Annotation toolbar
+  // Floating view pill + tool dock
+  viewBar: byId('viewBar'),
+  zoomFit: byId('zoomFit'),
+  toolDock: byId('toolDock'),
   annotationToolbar: byId('annotationToolbar'),
   toolHint: byId('toolHint'),
+
+  // Contextual properties bar (visible only while something is selected)
+  propertiesBar: byId('propertiesBar'),
+  propTextGroup: byId('propTextGroup'),
+  propShapeGroup: byId('propShapeGroup'),
+  propsTitle: byId('propsTitle'),
   fontName: byId('fontName'),
   fontSize: byId('fontSize'),
   textColor: byId('textColor'),
+  textBgColor: byId('textBgColor'),
+  textBorderToggle: byId('textBorderToggle'),
+  textBorderColor: byId('textBorderColor'),
+  textDirLtr: byId('textDirLtr'),
+  textDirRtl: byId('textDirRtl'),
   boldText: byId('boldText'),
   shapeColor: byId('shapeColor'),
   strokeWidth: byId('strokeWidth'),
+  shapesBtn: byId('shapesBtn'),
+  shapesMenu: byId('shapesMenu'),
+
+  // Tool strip action buttons
   undoBtn: byId('undoBtn'),
   redoBtn: byId('redoBtn'),
   copyBtn: byId('copyBtn'),
@@ -75,8 +93,9 @@ export const els = {
   duplicateBtn: byId('duplicateBtn'),
   deleteAnnotation: byId('deleteAnnotation'),
 
-  // Side panels
+  // Side drawer
   panelOverlay: byId('panelOverlay'),
+  sideDrawer: byId('sideDrawer'),
   objectsPanel: byId('objectsPanel'),
   objectsList: byId('objectsList'),
   objectsEmpty: byId('objectsEmpty'),
@@ -84,6 +103,13 @@ export const els = {
   pagesPanel: byId('pagesPanel'),
   pagesList: byId('pagesList'),
   pagesClose: byId('pagesClose'),
+
+  // Floating feedback helpers
+  phoneticChip: byId('phoneticChip'),
+  selectionMiniBar: byId('selectionMiniBar'),
+  miniDuplicate: byId('miniDuplicate'),
+  miniDelete: byId('miniDelete'),
+  bannerStack: byId('bannerStack'),
 
   // Projects modal
   projectsModal: byId('projectsModal'),

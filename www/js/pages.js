@@ -1,7 +1,7 @@
 import { on } from './bus.js';
 import { getDocumentSource, getPageWrappers } from './document.js';
 import { els } from './dom.js';
-import { closeSidePanels, toggleSidePanel } from './panels.js';
+import { closeSidePanels, onDrawerTabOpen } from './panels.js';
 import { state } from './state.js';
 
 let builtForSignature = '';
@@ -173,11 +173,8 @@ if (els.pageInput) {
     }
   });
 }
-if (els.pagesPanelBtn) {
-  els.pagesPanelBtn.addEventListener('click', () => {
-    buildThumbnails();
-    toggleSidePanel(els.pagesPanel);
-    updatePageControls(state.currentPageNumber);
-  });
-}
+onDrawerTabOpen('pages', () => {
+  buildThumbnails();
+  updatePageControls(state.currentPageNumber);
+});
 if (els.pagesClose) els.pagesClose.addEventListener('click', closeSidePanels);

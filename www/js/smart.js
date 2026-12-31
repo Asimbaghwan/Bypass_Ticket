@@ -1,4 +1,5 @@
 import { insertTextAnnotation } from './annotations.js';
+import { dismissBanner, showBanner } from './banners.js';
 import { notifyDocChanged } from './bus.js';
 import { PDF_PAGE_WIDTH } from './config.js';
 import {
@@ -7,9 +8,11 @@ import {
   initializeOcrWorker,
 } from './document.js';
 import { els } from './dom.js';
-import { closeModal, openModal } from './modal.js';
+import { closeSidePanels, onDrawerTabOpen, openDrawerTab } from './panels.js';
 import { pdfTextLayouts, state } from './state.js';
 import { showToast } from './toast.js';
+
+const SMART_BANNER_ID = 'smart-detected';
 
 const FIELD_PATTERNS = [
   {
@@ -312,6 +315,20 @@ async function scanDocument() {
         ? `Found ${detectedFields.length} field${detectedFields.length > 1 ? 's' : ''}. Uncheck any you do not want to insert.`
         : 'No invoice fields were detected on this document.',
     );
+    if (detectedFields.length) {
+      const count = detectedFields.length;
+      showBanner({
+        id: SMART_BANNER_ID,
+        tone: 'success',
+        message: `Detected ${count} field${count > 1 ? 's' : ''}`,
+        detail: 'Review the matches or insert them all as editable annotations.',
+        duration: 9000,
+        actions: [
+          { label: `Insert All (${count})`, primary: true, onClick: () => insertAllFields() },
+          { label: 'Review', onClick: () => openDrawerTab('smart') },
+        ],
+      });
+    }
   } catch (error) {
     console.error('Smart field detection failed.', error);
     if (generation === scanGeneration) {
@@ -325,12 +342,7 @@ async function scanDocument() {
   }
 }
 
-function insertSelectedFields() {
-  if (!els.smartBody) return;
-  const checked = Array.from(els.smartBody.querySelectorAll('.smart-check:checked')).map(
-    (input) => input.dataset.fieldId,
-  );
-  const chosen = detectedFields.filter((field) => checked.includes(field.id));
+function insertFields(chosen) {
   if (!chosen.length) {
     showToast('Select at least one field to insert.', { type: 'info' });
     return;
@@ -360,24 +372,53 @@ function insertSelectedFields() {
     return;
   }
   notifyDocChanged('commit', 'smart fields');
-  closeModal(els.smartModal);
-  showToast(`Inserted ${inserted} field annotation${inserted > 1 ? 's' : ''}. Drag to reposition.`, {
-    type: 'success',
+  dismissBanner(SMART_BANNER_ID);
+  closeSidePanels();
+  showBanner({
+    id: 'smart-inserted',
+    tone: 'success',
+    message: `Inserted ${inserted} field${inserted > 1 ? 's' : ''}`,
+    detail: 'Drag to reposition or press V to select and style them.',
+    duration: 8000,
+    actions: [
+      { label: 'View objects', onClick: () => openDrawerTab('objects') },
+      { label: 'Undo', onClick: () => window.dispatchEvent(new CustomEvent('bypass:undo')) },
+    ],
   });
 }
 
-function setupSmart() {
-  if (els.smartBtn) {
-    els.smartBtn.addEventListener('click', () => {
-      if (!getPageWrappers().length) {
-        showToast('Upload a document first to detect fields.', { type: 'info' });
-        return;
-      }
-      if (!els.smartModal) return;
-      openModal(els.smartModal);
-      scanDocument();
-    });
+function insertSelectedFields() {
+  if (!els.smartBody) return;
+  const checked = Array.from(els.smartBody.querySelectorAll('.smart-check:checked')).map(
+    (input) => input.dataset.fieldId,
+  );
+  const chosen = detectedFields.filter((field) => checked.includes(field.id));
+  insertFields(chosen);
+}
+
+function insertAllFields() {
+  if (!detectedFields.length) {
+    showToast('No fields detected to insert.', { type: 'info' });
+    return;
   }
+  insertFields(detectedFields.slice());
+}
+
+function setupSmart() {
+  onDrawerTabOpen('smart', () => {
+    if (!getPageWrappers().length) {
+      showBanner({
+        id: 'smart-needs-doc',
+        tone: 'info',
+        message: 'Upload a document first to detect smart fields.',
+        duration: 4200,
+      });
+      closeSidePanels();
+      return;
+    }
+    if (!els.smartModal) return;
+    scanDocument();
+  });
   if (els.smartScanBtn) els.smartScanBtn.addEventListener('click', () => scanDocument());
   if (els.smartInsertBtn) els.smartInsertBtn.addEventListener('click', insertSelectedFields);
 }

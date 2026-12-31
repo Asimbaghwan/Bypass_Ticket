@@ -29,6 +29,11 @@ function updateZoomControls() {
   }
   if (els.zoomOut) els.zoomOut.disabled = state.zoom <= MIN_ZOOM + EPSILON;
   if (els.zoomIn) els.zoomIn.disabled = state.zoom >= MAX_ZOOM - EPSILON;
+  if (els.zoomFit) {
+    const atFit = Math.abs(state.zoom - 1) <= EPSILON;
+    els.zoomFit.classList.toggle('is-active', atFit);
+    els.zoomFit.setAttribute('aria-pressed', atFit ? 'true' : 'false');
+  }
 }
 
 function isZoomAllowed() {
@@ -140,7 +145,7 @@ export function resetZoom() {
 }
 
 /** Return to 100% (fit-width) and recenter the page horizontally. */
-function resetZoomToFit() {
+export function resetZoomToFit() {
   state.zoom = 1;
   refreshZoomLayout();
   if (els.pageScroll) els.pageScroll.scrollLeft = 0;
@@ -157,6 +162,7 @@ function isEditableTarget(target) {
 if (els.zoomIn) els.zoomIn.addEventListener('click', zoomIn);
 if (els.zoomOut) els.zoomOut.addEventListener('click', zoomOut);
 if (els.zoomPercent) els.zoomPercent.addEventListener('click', resetZoomToFit);
+if (els.zoomFit) els.zoomFit.addEventListener('click', resetZoomToFit);
 
 if (els.pageScroll) {
   els.pageScroll.addEventListener(

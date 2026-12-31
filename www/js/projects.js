@@ -2,8 +2,8 @@ import { emit, notifyDocChanged, on } from './bus.js';
 import { getDocumentSource, loadDocument } from './document.js';
 import { els } from './dom.js';
 import { resetHistory } from './history.js';
-import { closeModal, openModal } from './modal.js';
 import { restoreAllObjects, serializeAllObjects } from './objects.js';
+import { closeSidePanels, onDrawerTabOpen } from './panels.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 
@@ -185,7 +185,7 @@ export async function saveProject({ toast = false, silent = false } = {}) {
     }
     setAutosaveStatus(`Saved locally · ${formatDate(record.updatedAt)}`, 'ok');
     if (toast) showToast('Project saved on this device.', { type: 'success' });
-    if (els.projectsModal && !els.projectsModal.classList.contains('hidden')) {
+    if (els.projectsModal && els.projectsModal.classList.contains('is-open')) {
       renderProjectsList().catch(() => {});
     }
     return true;
@@ -214,8 +214,7 @@ function scheduleAutosave(delay = 900) {
 
 async function openProjectRecord(record) {
   if (!record) return;
-  closeModal(els.projectsModal);
-  if (els.sidePanelOverlay) els.sidePanelOverlay.classList.remove('is-visible');
+  closeSidePanels();
   try {
     if (!record.file) {
       showToast('This saved project has no source document stored.', { type: 'error' });
@@ -397,7 +396,7 @@ export async function importProjectFile(file) {
     if (!payload || !payload.fileBase64) {
       throw new Error('This is not a valid .bypass project file.');
     }
-    closeModal(els.projectsModal);
+    closeSidePanels();
     const bytes = base64ToUint8Array(payload.fileBase64);
     const name = payload.name || file.name.replace(/\.bypass$/i, '') || 'document';
     const documentFile = new File([bytes], name, {
@@ -429,14 +428,10 @@ export async function importProjectFile(file) {
 // ---------------------------------------------------------------------------
 
 function setupProjects() {
-  if (els.projectsBtn) {
-    els.projectsBtn.addEventListener('click', () => {
-      if (!els.projectsModal) return;
-      openModal(els.projectsModal);
-      if (els.projectsEmpty) els.projectsEmpty.textContent = 'No saved projects yet. Upload a document and it will autosave here.';
-      renderProjectsList();
-    });
-  }
+  onDrawerTabOpen('projects', () => {
+    if (els.projectsEmpty) els.projectsEmpty.textContent = 'No saved projects yet. Upload a document and it will autosave here.';
+    renderProjectsList();
+  });
   if (els.saveProjectBtn) {
     els.saveProjectBtn.addEventListener('click', () => {
       saveProject({ toast: true }).catch(() => {});

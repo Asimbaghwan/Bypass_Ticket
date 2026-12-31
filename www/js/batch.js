@@ -8,7 +8,7 @@ import {
 } from './capture.js';
 import { disposeRenderedUrls, renderFilePages } from './document.js';
 import { els } from './dom.js';
-import { openModal } from './modal.js';
+import { onDrawerTabOpen } from './panels.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
 
@@ -259,13 +259,9 @@ function resetBatch() {
 }
 
 function setupBatch() {
-  if (els.batchBtn) {
-    els.batchBtn.addEventListener('click', () => {
-      if (!els.batchModal) return;
-      openModal(els.batchModal);
-      renderBatchList();
-    });
-  }
+  onDrawerTabOpen('batch', () => {
+    renderBatchList();
+  });
   if (els.batchPickBtn && els.batchInput) {
     els.batchPickBtn.addEventListener('click', () => els.batchInput.click());
     els.batchInput.addEventListener('change', (event) => {

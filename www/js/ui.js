@@ -1,9 +1,10 @@
+import { dismissBanner, showBanner } from './banners.js';
 import { setupInstall } from './install.js';
 import { isNativeApp } from './config.js';
 import { els } from './dom.js';
 import { closeModal, openModal, setupModals } from './modal.js';
 import { setupPanels } from './panels.js';
-import { showToast } from './toast.js';
+import { setupTooltips } from './tooltips.js';
 
 const THEME_KEY = 'bypass-theme';
 
@@ -14,6 +15,7 @@ function applyTheme(theme) {
   if (els.themeToggle) {
     els.themeToggle.setAttribute('aria-pressed', isDark ? 'true' : 'false');
     els.themeToggle.title = isDark ? 'Switch to light theme' : 'Switch to dark theme';
+    els.themeToggle.dataset.tip = isDark ? 'Light theme' : 'Dark theme';
     const label = els.themeToggle.querySelector('.theme-label');
     if (label) label.textContent = isDark ? 'Light' : 'Dark';
   }
@@ -74,23 +76,37 @@ function setupHelp() {
   });
 }
 
+const OFFLINE_BANNER_ID = 'offline-mode';
+
 function setupOfflineIndicator() {
   const update = () => {
     const offline = !navigator.onLine;
     if (els.offlineBadge) els.offlineBadge.classList.toggle('hidden', !offline);
     if (els.editorScreen) els.editorScreen.classList.toggle('is-offline', offline);
+    if (offline) {
+      showBanner({
+        id: OFFLINE_BANNER_ID,
+        tone: 'warn',
+        sticky: true,
+        message: 'Offline mode — editing and bundled OCR still work.',
+        detail: 'English and Hindi OCR are on this device. Other OCR languages need a one-time download when you reconnect.',
+        actions: [{ label: 'Got it' }],
+      });
+    } else {
+      dismissBanner(OFFLINE_BANNER_ID);
+    }
   };
   window.addEventListener('online', () => {
     update();
-    showToast('Back online.', { type: 'success', duration: 1600 });
-  });
-  window.addEventListener('offline', () => {
-    update();
-    showToast('You are offline — the editor and bundled OCR still work.', {
-      type: 'info',
-      duration: 3200,
+    showBanner({
+      id: 'back-online',
+      tone: 'success',
+      message: 'Back online',
+      detail: 'Your work is safe on this device. OCR language packs can download again.',
+      duration: 3600,
     });
   });
+  window.addEventListener('offline', update);
   update();
 }
 
@@ -116,6 +132,7 @@ function registerServiceWorker() {
 export function setupUi() {
   setupModals();
   setupPanels();
+  setupTooltips();
   setupTheme();
   setupHelp();
   setupOfflineIndicator();

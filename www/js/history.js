@@ -6,10 +6,49 @@ import { state } from './state.js';
 import { showToast } from './toast.js';
 
 const MAX_HISTORY = 60;
+
+const ACTION_NAMES = {
+  'add text': 'Add Text',
+  'text edit': 'Text Edit',
+  move: 'Move',
+  delete: 'Delete',
+  insert: 'Insert',
+  'word match': 'Match Word',
+  font: 'Font Change',
+  'font size': 'Font Size',
+  color: 'Text Color',
+  background: 'Background',
+  border: 'Border',
+  'border color': 'Border Color',
+  direction: 'Text Direction',
+  bold: 'Bold',
+  'shape color': 'Shape Color',
+  'stroke width': 'Stroke Width',
+  'add shape': 'Add Shape',
+  resize: 'Resize',
+  paste: 'Paste',
+  duplicate: 'Duplicate',
+  cleanup: 'Clean Up',
+  'smart fields': 'Insert Smart Fields',
+  'import project': 'Import Project',
+  edit: 'Edit',
+};
+
+function friendlyAction(label) {
+  const key = String(label || '').trim().toLowerCase();
+  if (!key) return '';
+  if (ACTION_NAMES[key]) return ACTION_NAMES[key];
+  return key.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
+
 let past = [];
 let future = [];
+let pastLabels = [];
+let futureLabels = [];
 let current = null;
+let currentLabel = '';
 let debounceTimer = 0;
+let debouncedLabel = 'edit';
 let restoring = false;
 
 function hasDocument() {
@@ -26,12 +65,26 @@ function takeSnapshot() {
   }
 }
 
-function updateHistoryButtons() {
-  if (els.undoBtn) els.undoBtn.disabled = past.length === 0;
-  if (els.redoBtn) els.redoBtn.disabled = future.length === 0;
+function setTip(button, label) {
+  if (!button) return;
+  button.dataset.tip = label;
+  button.setAttribute('aria-label', label);
 }
 
-export function commitHistory() {
+function updateHistoryButtons() {
+  const undoAction = friendlyAction(currentLabel);
+  const redoAction = friendlyAction(futureLabels[futureLabels.length - 1] || '');
+  if (els.undoBtn) {
+    els.undoBtn.disabled = past.length === 0;
+    setTip(els.undoBtn, past.length && undoAction ? `Undo ${undoAction}` : 'Undo');
+  }
+  if (els.redoBtn) {
+    els.redoBtn.disabled = future.length === 0;
+    setTip(els.redoBtn, future.length && redoAction ? `Redo ${redoAction}` : 'Redo');
+  }
+}
+
+export function commitHistory(actionLabel = 'edit') {
   if (restoring || state.isRestoring) return;
   window.clearTimeout(debounceTimer);
   debounceTimer = 0;
@@ -42,6 +95,7 @@ export function commitHistory() {
   }
   if (current === null) {
     current = snapshot;
+    currentLabel = '';
     updateHistoryButtons();
     return;
   }
@@ -50,9 +104,15 @@ export function commitHistory() {
     return;
   }
   past.push(current);
-  if (past.length > MAX_HISTORY) past.shift();
+  pastLabels.push(currentLabel);
+  if (past.length > MAX_HISTORY) {
+    past.shift();
+    pastLabels.shift();
+  }
   current = snapshot;
+  currentLabel = actionLabel || 'edit';
   future = [];
+  futureLabels = [];
   updateHistoryButtons();
 }
 
@@ -61,6 +121,9 @@ export function resetHistory() {
   debounceTimer = 0;
   past = [];
   future = [];
+  pastLabels = [];
+  futureLabels = [];
+  currentLabel = '';
   current = takeSnapshot();
   updateHistoryButtons();
 }
@@ -85,17 +148,22 @@ export function undo() {
   if (debounceTimer) {
     window.clearTimeout(debounceTimer);
     debounceTimer = 0;
-    commitHistory();
+    commitHistory(debouncedLabel);
   }
   if (!past.length) {
     showToast('Nothing to undo.', { duration: 1300 });
     return false;
   }
-  if (current !== null) future.push(current);
+  const undoneName = friendlyAction(currentLabel);
+  if (current !== null) {
+    future.push(current);
+    futureLabels.push(currentLabel);
+  }
   current = past.pop();
+  currentLabel = pastLabels.pop() || '';
   applySnapshot(current);
   updateHistoryButtons();
-  showToast('Undone.', { duration: 1000 });
+  showToast(undoneName ? `Undone: ${undoneName}` : 'Undone.', { duration: 1200 });
   return true;
 }
 
@@ -103,32 +171,39 @@ export function redo() {
   if (debounceTimer) {
     window.clearTimeout(debounceTimer);
     debounceTimer = 0;
-    commitHistory();
+    commitHistory(debouncedLabel);
   }
   if (!future.length) {
     showToast('Nothing to redo.', { duration: 1300 });
     return false;
   }
-  if (current !== null) past.push(current);
+  if (current !== null) {
+    past.push(current);
+    pastLabels.push(currentLabel);
+  }
   current = future.pop();
+  currentLabel = futureLabels.pop() || '';
   applySnapshot(current);
   updateHistoryButtons();
-  showToast('Redone.', { duration: 1000 });
+  const redoneName = friendlyAction(currentLabel);
+  showToast(redoneName ? `Redone: ${redoneName}` : 'Redone.', { duration: 1200 });
   return true;
 }
 
-on('doc:changed', ({ mode = 'commit' } = {}) => {
+on('doc:changed', ({ mode = 'commit', label = '' } = {}) => {
   if (restoring || state.isRestoring) return;
+  const action = label || 'edit';
   if (mode === 'debounce') {
     window.clearTimeout(debounceTimer);
+    debouncedLabel = action;
     debounceTimer = window.setTimeout(() => {
       debounceTimer = 0;
-      commitHistory();
+      commitHistory(debouncedLabel);
     }, 550);
   } else if (mode === 'none') {
     // explicitly ignored (external restores emit doc:loaded instead)
   } else {
-    commitHistory();
+    commitHistory(action);
   }
 });
 
@@ -138,7 +213,10 @@ on('doc:cleared', () => {
   debounceTimer = 0;
   past = [];
   future = [];
+  pastLabels = [];
+  futureLabels = [];
   current = null;
+  currentLabel = '';
   updateHistoryButtons();
 });
 

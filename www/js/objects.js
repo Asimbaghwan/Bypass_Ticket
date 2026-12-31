@@ -8,7 +8,7 @@ import {
 } from './annotations.js';
 import { els } from './dom.js';
 import { anyModalOpen } from './modal.js';
-import { closeSidePanels, toggleSidePanel } from './panels.js';
+import { closeSidePanels, onDrawerTabOpen } from './panels.js';
 import {
   clearSelection,
   getSelection,
@@ -930,24 +930,44 @@ export function renderObjectsPanel() {
 // Tool state and event wiring
 // ---------------------------------------------------------------------------
 
+const SHAPE_TOOLS = new Set(['rect', 'ellipse', 'arrow', 'check']);
+
+function setShapesMenu(open) {
+  if (!els.shapesMenu || !els.shapesBtn) return;
+  els.shapesMenu.classList.toggle('hidden', !open);
+  els.shapesBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  els.shapesBtn.classList.toggle('is-open', open);
+}
+
+function closeShapesMenu() {
+  setShapesMenu(false);
+}
+
 function updateToolButtons() {
   document.querySelectorAll('[data-tool]').forEach((button) => {
     const active = button.dataset.tool === state.tool;
     button.classList.toggle('is-active', active);
     button.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
+  if (els.shapesBtn) {
+    const shapeActive = SHAPE_TOOLS.has(state.tool);
+    els.shapesBtn.classList.toggle('is-active', shapeActive);
+  }
   if (els.toolHint) {
-    if (state.tool === 'text') {
-      els.toolHint.textContent = 'Click the document to add text · Drag ⋮⋮ to move · Shift-click to multi-select';
+    if (state.tool === 'select') {
+      els.toolHint.textContent = 'Click an annotation to select · Drag to move · Shift-click to multi-select';
+    } else if (state.tool === 'text') {
+      els.toolHint.textContent = 'Click the document to add text · Drag to move · Shift-click to multi-select';
     } else {
       const label = SHAPE_LABELS[state.tool] || state.tool;
-      els.toolHint.textContent = `${label} tool active — click the page to place it · Drag to move · Corner ⤢ to resize · Esc returns to Text`;
+      els.toolHint.textContent = `${label} tool active — click the page to place it · Drag to move · Corner to resize`;
     }
   }
 }
 
 export function setTool(tool) {
   state.tool = tool || 'text';
+  closeShapesMenu();
   updateToolButtons();
 }
 
@@ -962,6 +982,18 @@ function isEditableTarget(target) {
 function setupToolbarWiring() {
   document.querySelectorAll('[data-tool]').forEach((button) => {
     button.addEventListener('click', () => setTool(button.dataset.tool));
+  });
+
+  if (els.shapesBtn) {
+    els.shapesBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setShapesMenu(els.shapesMenu ? els.shapesMenu.classList.contains('hidden') : false);
+    });
+  }
+  document.addEventListener('click', (event) => {
+    if (!els.shapesMenu || els.shapesMenu.classList.contains('hidden')) return;
+    if (event.target.closest('#shapesMenu, #shapesBtn')) return;
+    closeShapesMenu();
   });
 
   if (els.undoBtn) els.undoBtn.addEventListener('click', () => window.dispatchEvent(new CustomEvent('bypass:undo')));
@@ -1006,17 +1038,15 @@ function setupToolbarWiring() {
     });
   }
 
-  if (els.objectsPanelBtn) {
-    els.objectsPanelBtn.addEventListener('click', () => {
-      toggleSidePanel(els.objectsPanel);
-      renderObjectsPanel();
-    });
-  }
-  if (els.objectsClose) els.objectsClose.addEventListener('click', closeSidePanels);
+  onDrawerTabOpen('objects', () => renderObjectsPanel());
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       if (anyModalOpen()) return;
+      if (els.shapesMenu && !els.shapesMenu.classList.contains('hidden')) {
+        closeShapesMenu();
+        return;
+      }
       if (state.tool !== 'text') {
         setTool('text');
         return;
@@ -1030,6 +1060,34 @@ function setupToolbarWiring() {
     }
     if (isEditableTarget(event.target) || anyModalOpen()) return;
     const modifier = event.ctrlKey || event.metaKey;
+    if (!modifier && !event.altKey) {
+      const key = event.key.toLowerCase();
+      if (key === 'v') {
+        event.preventDefault();
+        setTool('select');
+        return;
+      }
+      if (key === 't') {
+        event.preventDefault();
+        setTool('text');
+        return;
+      }
+      if (key === 's') {
+        event.preventDefault();
+        if (els.signatureBtn) els.signatureBtn.click();
+        return;
+      }
+      if (key === 'h') {
+        event.preventDefault();
+        setTool('highlight');
+        return;
+      }
+      if (key === 'w') {
+        event.preventDefault();
+        setTool('whiteout');
+        return;
+      }
+    }
     if (!modifier && (event.key === 'Delete' || event.key === 'Backspace')) {
       if (getSelection().length) {
         event.preventDefault();

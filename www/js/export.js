@@ -1,4 +1,5 @@
 import { deleteAnnotation } from './annotations.js';
+import { dismissBanner, showBanner, updateBannerProgress } from './banners.js';
 import { notifyDocChanged } from './bus.js';
 import {
   canvasToBlob,
@@ -60,12 +61,14 @@ function endCapture(scrollState) {
   window.scrollTo(scrollState.windowX, scrollState.windowY);
 }
 
-async function capturePages(wrappers) {
+async function capturePages(wrappers, onProgress = null) {
   const canvases = [];
-  for (const wrapper of wrappers) {
+  for (let index = 0; index < wrappers.length; index += 1) {
+    const wrapper = wrappers[index];
     // eslint-disable-next-line no-await-in-loop
     const canvas = await captureElementToCanvas(wrapper, { scale: 2 });
     canvases.push(canvas);
+    if (typeof onProgress === 'function') onProgress(index + 1, wrappers.length);
     // Yield to the event loop between pages so large documents stay responsive.
     // eslint-disable-next-line no-await-in-loop
     await new Promise((resolve) => window.setTimeout(resolve, 20));
@@ -198,15 +201,37 @@ async function runExport(mode) {
   });
   if (cleanedEmpty) notifyDocChanged('commit', 'cleanup');
 
+  const totalPages = allPages.length;
+  const isPdfMode = mode.startsWith('pdf') || mode === 'share-pdf' || mode === 'print';
+  const busyText = busyLabel.replace(/…$/, '');
+  const progressId = 'export-progress';
+  const reportProgress = (fraction, text) => {
+    updateBannerProgress(progressId, Math.max(0, Math.min(1, fraction)), text);
+  };
+  showBanner({
+    id: progressId,
+    tone: 'progress',
+    sticky: true,
+    dismissible: false,
+    message: busyText,
+    detail: totalPages > 1 ? `Starting page 1 of ${totalPages}…` : 'Preparing your file on this device…',
+    progress: 0,
+  });
+
+  let completion = null;
   const scrollState = beginCapture();
   try {
     const base = baseFileName();
-    if (mode.startsWith('pdf') || mode === 'share-pdf' || mode === 'print') {
-      const canvases = await capturePages(allPages);
+    if (isPdfMode) {
+      const canvases = await capturePages(allPages, (done, total) => {
+        reportProgress((done / total) * 0.85, `${busyText} · page ${done} of ${total}`);
+      });
       if (mode === 'print') {
+        dismissBanner(progressId);
         const started = await printCanvases(canvases);
         if (started) showToast('Print dialog requested.', { duration: 1800 });
       } else {
+        reportProgress(0.92, 'Assembling PDF pages…');
         const config = PDF_OPTIONS[mode] || PDF_OPTIONS['pdf-a4-p'];
         const pdf = createPdfFromCanvases(canvases, {
           format: config.format,
@@ -215,13 +240,18 @@ async function runExport(mode) {
         const blob = pdfToBlob(pdf);
         const filename = `${base}${config.suffix || ''}.pdf`;
         if (mode === 'share-pdf') {
+          dismissBanner(progressId);
           await sharePdf(blob, filename);
         } else {
+          reportProgress(1, 'Finishing PDF…');
           downloadBlob(blob, filename);
           const sizeLabel = config.format === 'letter' ? 'Letter' : 'A4';
-          showToast(`${sizeLabel} PDF exported (${canvases.length} page${canvases.length > 1 ? 's' : ''}).`, {
-            type: 'success',
-          });
+          const orientationLabel = config.orientation === 'landscape' ? 'landscape' : 'portrait';
+          dismissBanner(progressId);
+          completion = {
+            message: `Saved clean ${sizeLabel} PDF`,
+            detail: `${canvases.length} page${canvases.length > 1 ? 's' : ''} · ${orientationLabel} · ${filename}`,
+          };
         }
       }
     } else {
@@ -236,30 +266,68 @@ async function runExport(mode) {
         );
         wrappers = [allPages[index]];
       }
-      const canvases = await capturePages(wrappers);
+      const canvases = await capturePages(wrappers, (done, total) => {
+        reportProgress((done / total) * 0.8, `${busyText} · page ${done} of ${total}`);
+      });
       for (let i = 0; i < canvases.length; i += 1) {
         // eslint-disable-next-line no-await-in-loop
         const blob = await canvasToBlob(canvases[i], mime, 0.95);
         const suffix = wrappers.length > 1 ? `-page-${(currentOnly ? allPages.indexOf(wrappers[0]) : i) + 1}` : '';
         downloadBlob(blob, `${base}${suffix}.${type}`);
+        reportProgress(0.8 + ((i + 1) / canvases.length) * 0.2, `Saving ${type.toUpperCase()} · page ${i + 1} of ${canvases.length}`);
         if (i < canvases.length - 1) {
           // eslint-disable-next-line no-await-in-loop
           await new Promise((resolve) => window.setTimeout(resolve, 320));
         }
       }
-      showToast(
-        `${type.toUpperCase()} exported (${canvases.length} page${canvases.length > 1 ? 's' : ''}).`,
-        { type: 'success' },
-      );
+      dismissBanner(progressId);
+      completion = {
+        message: `Saved ${canvases.length} clean ${type.toUpperCase()} image${canvases.length > 1 ? 's' : ''}`,
+        detail: currentOnly ? 'Current page exported at high resolution.' : 'All pages exported at high resolution.',
+      };
     }
   } catch (error) {
     console.error('Export failed.', error);
+    dismissBanner(progressId);
     setFileError('The export could not be completed. Please try again.');
-    showToast('Export failed. Please try again.', { type: 'error' });
+    showBanner({
+      id: 'export-error',
+      tone: 'error',
+      duration: 8000,
+      message: 'Export could not be completed',
+      detail: 'Your document is still here. Try again — large documents may need a moment.',
+      actions: [
+        {
+          label: 'Try again',
+          primary: true,
+          onClick: () => runExport(mode),
+        },
+      ],
+    });
   } finally {
     endCapture(scrollState);
     button.disabled = false;
     if (label) label.textContent = DEFAULT_LABEL;
+    if (completion) {
+      showBanner({
+        id: 'export-complete',
+        tone: 'success',
+        duration: 9000,
+        message: completion.message,
+        detail: completion.detail,
+        actions: [
+          {
+            label: 'Export another',
+            primary: true,
+            onClick: () => {
+              setMenuOpen(true);
+              if (els.exportPdf) els.exportPdf.focus({ preventScroll: true });
+            },
+          },
+          { label: 'Done' },
+        ],
+      });
+    }
   }
 }
 
