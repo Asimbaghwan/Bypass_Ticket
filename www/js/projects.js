@@ -3,6 +3,8 @@ import { getDocumentSource, loadDocument } from './document.js';
 import { els } from './dom.js';
 import { resetHistory } from './history.js';
 import { restoreAllObjects, serializeAllObjects } from './objects.js';
+import { ensureOcrOption } from './ocrpacks.js';
+import { restorePagePlan, serializePagePlan } from './pageops.js';
 import { closeSidePanels, onDrawerTabOpen } from './panels.js';
 import { state } from './state.js';
 import { showToast } from './toast.js';
@@ -146,6 +148,7 @@ function buildRecord() {
     ocrLanguage: state.ocrLanguage,
     thumbnail: makeThumbnail(),
     objects: serializeAllObjects(),
+    pages: serializePagePlan(),
     file,
   };
 }
@@ -226,7 +229,10 @@ async function openProjectRecord(record) {
           type: record.file.type || '',
         });
     state.projectCreatedAt = record.createdAt || Date.now();
-    if (record.ocrLanguage && els.ocrLanguage) els.ocrLanguage.value = record.ocrLanguage;
+    if (record.ocrLanguage) {
+      await ensureOcrOption(record.ocrLanguage).catch(() => false);
+      if (els.ocrLanguage) els.ocrLanguage.value = record.ocrLanguage;
+    }
     state.ocrLanguage = record.ocrLanguage || state.ocrLanguage || 'eng';
     setAutosaveStatus('Opening saved project…');
     const loaded = await loadDocument(file, { projectId: record.id, preserveName: true });
@@ -238,6 +244,9 @@ async function openProjectRecord(record) {
       state.documentName = record.name;
       els.fileName.textContent = record.name;
       document.title = `${record.name} — Bypass Studio`;
+    }
+    if (record.pages) {
+      await restorePagePlan(record.pages);
     }
     restoreAllObjects(record.objects || { objects: [] });
     resetHistory();
@@ -288,6 +297,7 @@ export async function renderProjectsList() {
     const name = document.createElement('p');
     name.className = 'project-name';
     name.textContent = record.name || 'Untitled document';
+    if (record.name) name.setAttribute('data-i18n-skip', '');
     const meta = document.createElement('p');
     meta.className = 'project-meta';
     const objectCount = Array.isArray(record.objects?.objects) ? record.objects.objects.length : 0;
@@ -362,13 +372,14 @@ export async function exportProjectFile() {
     const buffer = await state.currentFile.arrayBuffer();
     const payload = {
       app: 'Bypass Document Studio',
-      version: 1,
+      version: 2,
       savedAt: new Date().toISOString(),
       name: state.documentName || 'Untitled document',
       mimeType: state.currentFile.type || 'application/octet-stream',
       ocrLanguage: state.ocrLanguage,
       fileBase64: arrayBufferToBase64(buffer),
       objects: serializeAllObjects(),
+      pages: serializePagePlan(),
     };
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -404,13 +415,19 @@ export async function importProjectFile(file) {
     });
     activeProjectId = state.newId();
     state.projectCreatedAt = Date.now();
-    if (payload.ocrLanguage && els.ocrLanguage) els.ocrLanguage.value = payload.ocrLanguage;
+    if (payload.ocrLanguage) {
+      await ensureOcrOption(payload.ocrLanguage).catch(() => false);
+      if (els.ocrLanguage) els.ocrLanguage.value = payload.ocrLanguage;
+    }
     state.ocrLanguage = payload.ocrLanguage || state.ocrLanguage || 'eng';
     setAutosaveStatus('Opening project file…');
     const loaded = await loadDocument(documentFile, { projectId: activeProjectId });
     if (!loaded) return;
     state.documentName = name;
     els.fileName.textContent = name;
+    if (payload.pages) {
+      await restorePagePlan(payload.pages);
+    }
     restoreAllObjects(payload.objects || { objects: [] });
     resetHistory();
     emit('doc:changed', { mode: 'commit', label: 'import project' });

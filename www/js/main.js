@@ -15,6 +15,7 @@ import { resetWorkspace, setOnDocumentCleared } from './document.js';
 import { els } from './dom.js';
 import './history.js';
 import './minibar.js';
+import { ensureOcrOption } from './ocrpacks.js';
 import { setTool } from './objects.js';
 import './pages.js';
 import { closeSidePanels, openDrawerTab } from './panels.js';
@@ -69,10 +70,15 @@ on('doc:loaded', () => {
     }, 120);
   }
   if (deepOcr && els.ocrLanguage) {
-    els.ocrLanguage.value = deepOcr;
-    if (els.ocrLanguage.value === deepOcr) {
-      els.ocrLanguage.dispatchEvent(new Event('change', { bubbles: true }));
-    }
+    ensureOcrOption(deepOcr)
+      .catch(() => false)
+      .then(() => {
+        if (!els.ocrLanguage) return;
+        els.ocrLanguage.value = deepOcr;
+        if (els.ocrLanguage.value === deepOcr) {
+          els.ocrLanguage.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
   }
   if (deepPanel) {
     window.setTimeout(() => openDrawerTab(deepPanel), 260);

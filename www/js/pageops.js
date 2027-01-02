@@ -9,6 +9,7 @@
  * OCR and exports all stay aligned.
  */
 import { createAnnotationFromData, serializeTextAnnotation } from './annotations.js';
+import { notifyDocChanged } from './bus.js';
 import { PDF_PAGE_WIDTH } from './config.js';
 import { getPageWrappers, renderFilePages } from './document.js';
 import { els } from './dom.js';
@@ -25,12 +26,13 @@ function getWrapper(index) {
   return getPageWrappers()[index] || null;
 }
 
-function notifyPagesChanged(jumpTo = null) {
+function notifyPagesChanged(jumpTo = null, { persist = true } = {}) {
   refreshZoomLayout();
   window.dispatchEvent(new CustomEvent('bypass:pages-changed'));
   if (jumpTo) {
     window.dispatchEvent(new CustomEvent('bypass:jump-page', { detail: jumpTo }));
   }
+  if (persist) notifyDocChanged('commit', 'page edit');
 }
 
 /** Keep dataset page numbers, labels and list order consistent after a page edit. */
@@ -162,15 +164,13 @@ function rotateObjectForPage(element, oldW, oldH, newW, newH, factor) {
   }
 }
 
-/** Rotate a page clockwise by 90 degrees (pixels + annotations rotate together). */
-export function rotatePage(index) {
-  const wrapper = getWrapper(index);
-  if (!wrapper) return;
+function rotatePageCore(wrapper, index) {
+  if (!wrapper) return false;
   const source = readSource(wrapper);
-  if (!source) return;
+  if (!source) return false;
   const sourceWidth = source.tagName === 'CANVAS' ? source.width : source.naturalWidth || source.width;
   const sourceHeight = source.tagName === 'CANVAS' ? source.height : source.naturalHeight || source.height;
-  if (!sourceWidth || !sourceHeight) return;
+  if (!sourceWidth || !sourceHeight) return false;
 
   const oldW = wrapper.offsetWidth || PDF_PAGE_WIDTH;
   const oldH = wrapper.offsetHeight || (PDF_PAGE_WIDTH * sourceHeight) / sourceWidth;
@@ -184,7 +184,7 @@ export function rotatePage(index) {
   rotated.width = sourceHeight;
   rotated.height = sourceWidth;
   const context = rotated.getContext('2d');
-  if (!context) return;
+  if (!context) return false;
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, rotated.width, rotated.height);
   context.translate(rotated.width, 0);
@@ -208,6 +208,15 @@ export function rotatePage(index) {
   wrapper.dataset.baseAspect = String(sourceHeight / sourceWidth);
   wrapper.dataset.rotation = String(((Number(wrapper.dataset.rotation) || 0) + 90) % 360);
   wrapper.style.aspectRatio = `${newW} / ${newH}`;
+  // Pixel cache for saved/duplicated pages must be rebuilt after rotation.
+  wrapper._pageImageData = null;
+  return true;
+}
+
+/** Rotate a page clockwise by 90 degrees (pixels + annotations rotate together). */
+export function rotatePage(index) {
+  const wrapper = getWrapper(index);
+  if (!rotatePageCore(wrapper, index)) return;
   resetHistory();
   notifyPagesChanged(index + 1);
   showToast('Page rotated 90°', { duration: 1500 });
@@ -310,6 +319,130 @@ export async function appendPagesFromFile(file) {
   const sourceLabel = file.name ? ` from ${file.name}` : '';
   showToast(`Added ${result.pageCount} page${result.pageCount === 1 ? '' : 's'}${sourceLabel}`, { duration: 2200 });
   return result.pageCount;
+}
+
+// ---------------------------------------------------------------------------
+// Persist page edits (autosave + .bypass projects)
+// ---------------------------------------------------------------------------
+
+function sourceToDataUrl(source) {
+  if (!source) return '';
+  try {
+    if (source.tagName === 'CANVAS') {
+      return source.toDataURL('image/jpeg', 0.92);
+    }
+    if (source.tagName === 'IMG') {
+      if (/^data:image\//i.test(source.src || '')) return source.src;
+      const width = source.naturalWidth || source.width;
+      const height = source.naturalHeight || source.height;
+      if (!width || !height) return '';
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) return '';
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+      context.drawImage(source, 0, 0, width, height);
+      return canvas.toDataURL('image/jpeg', 0.92);
+    }
+  } catch (error) {
+    console.warn('Unable to snapshot a page for saving.', error);
+  }
+  return '';
+}
+
+/**
+ * Describe the current page order/sources compactly. Pages that still come
+ * straight from the original file are stored as an index + rotation; derived
+ * pages (duplicates, blanks, merged files) are stored as embedded images.
+ */
+export function serializePagePlan() {
+  const pages = getPageWrappers().map((wrapper) => {
+    const originalIndex = wrapper._originalPageIndex;
+    if (Number.isInteger(originalIndex) && originalIndex >= 0) {
+      const rotation = ((Number(wrapper.dataset.rotation) || 0) % 360 + 360) % 360;
+      return { type: 'original', originalPage: originalIndex, rotation };
+    }
+    if (!wrapper._pageImageData) {
+      wrapper._pageImageData = sourceToDataUrl(readSource(wrapper));
+    }
+    const aspect =
+      Number(wrapper.dataset.baseAspect) ||
+      (wrapper.offsetWidth || 794) / Math.max(1, wrapper.offsetHeight || 1123);
+    return { type: 'image', dataUrl: wrapper._pageImageData || '', aspect };
+  });
+  return { version: 1, pages };
+}
+
+function loadImageElement(dataUrl) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = dataUrl;
+  });
+}
+
+async function createImageWrapperFromDataUrl(dataUrl, fallbackAspect) {
+  const image = await loadImageElement(dataUrl);
+  if (!image || !image.naturalWidth || !image.naturalHeight) return null;
+  const aspect = image.naturalWidth / image.naturalHeight || Number(fallbackAspect) || 794 / 1123;
+  image.alt = 'Restored document page';
+  const wrapper = createWrapperFromSource(image, aspect);
+  wrapper.dataset.rendered = 'true';
+  return wrapper;
+}
+
+/**
+ * Rebuild page order, rotations and derived pages from a saved plan after the
+ * original file has been re-rendered. Safe to call before restoreAllObjects.
+ */
+export async function restorePagePlan(plan) {
+  const entries = Array.isArray(plan?.pages) ? plan.pages : null;
+  if (!entries || !entries.length) return false;
+  const originals = getPageWrappers();
+  if (!originals.length) return false;
+
+  const ordered = [];
+  const usedOriginals = new Set();
+  const pendingRotations = new Map();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.type === 'original') {
+      const index = Number(entry.originalPage);
+      if (!Number.isInteger(index) || !originals[index] || usedOriginals.has(index)) continue;
+      usedOriginals.add(index);
+      const wrapper = originals[index];
+      const rotation = (((Math.round((Number(entry.rotation) || 0) / 90) * 90) % 360) + 360) % 360;
+      if (rotation) pendingRotations.set(wrapper, rotation);
+      ordered.push(wrapper);
+    } else if (entry.type === 'image' && typeof entry.dataUrl === 'string' && entry.dataUrl.startsWith('data:image/')) {
+      // eslint-disable-next-line no-await-in-loop
+      const wrapper = await createImageWrapperFromDataUrl(entry.dataUrl, entry.aspect);
+      if (wrapper) ordered.push(wrapper);
+    }
+  }
+  if (!ordered.length) return false;
+
+  // Reorder the original wrappers and drop pages removed by the user.
+  ordered.forEach((wrapper) => els.canvasContainer.appendChild(wrapper));
+  originals.forEach((wrapper) => {
+    if (!ordered.includes(wrapper)) wrapper.remove();
+  });
+
+  // Re-apply rotation to original pages (derived images already carry theirs).
+  ordered.forEach((wrapper, index) => {
+    const target = pendingRotations.get(wrapper) || 0;
+    for (let turns = 0; turns < target / 90; turns += 1) {
+      rotatePageCore(wrapper, index);
+    }
+  });
+
+  renumberPages();
+  resetHistory();
+  notifyPagesChanged(null, { persist: false });
+  return true;
 }
 
 /** Reset rotation previews before a document is cleared. */

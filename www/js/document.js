@@ -2,70 +2,24 @@ import { dismissBanner, showBanner } from './banners.js';
 import { emit } from './bus.js';
 import { PDF_PAGE_WIDTH } from './config.js';
 import { els } from './dom.js';
+import {
+  BUNDLED_OCR_LANGUAGES,
+  OCR_PACK_BASE,
+  isOcrPackCached,
+  ocrLanguageLabel,
+  populateOcrLanguageSelect,
+} from './ocrpacks.js';
 import { pdfTextLayouts, state } from './state.js';
 import { showToast } from './toast.js';
 import { refreshZoomLayout, resetZoom } from './zoom.js';
 
-const BUNDLED_OCR_LANGUAGES = new Set(['eng', 'hin']);
-const OCR_PACK_CACHE = 'bypass-ocr-packs-v1';
-const OCR_PACK_BASE = 'https://tessdata.projectnaptha.com/4.0.0_fast';
-const OCR_LANGUAGE_LABELS = {
-  eng: 'English',
-  hin: 'Hindi',
-  spa: 'Spanish',
-  fra: 'French',
-  deu: 'German',
-  por: 'Portuguese',
-  ita: 'Italian',
-  rus: 'Russian',
-  ara: 'Arabic',
-  ben: 'Bengali',
-  tam: 'Tamil',
-  tel: 'Telugu',
-  urd: 'Urdu',
-  chi_sim: 'Chinese (Simplified)',
-};
 const OCR_PACK_BANNER_ID = 'ocr-pack';
 const NO_TEXT_BANNER_ID = 'no-embedded-text';
 let onDocumentCleared = null;
 
-function ocrLanguageLabel(language) {
-  return OCR_LANGUAGE_LABELS[language] || String(language || 'English').toUpperCase();
-}
-
-/** True when the language is bundled or its downloaded pack is cached offline. */
-export async function isOcrPackCached(language) {
-  const lang = language || 'eng';
-  if (BUNDLED_OCR_LANGUAGES.has(lang)) return true;
-  if (typeof caches === 'undefined') return false;
-  try {
-    const cache = await caches.open(OCR_PACK_CACHE);
-    const keys = await cache.keys();
-    return keys.some((request) => request.url.includes(`/${lang}.traineddata`));
-  } catch {
-    return false;
-  }
-}
-
 /** Update OCR <option> labels with offline availability / one-time download hints. */
 export async function refreshOcrPackIndicators() {
-  if (!els.ocrLanguage) return;
-  const options = Array.from(els.ocrLanguage.options);
-  await Promise.all(
-    options.map(async (option) => {
-      const lang = option.value;
-      if (!lang) return;
-      if (!option.dataset.baseLabel) {
-        option.dataset.baseLabel = option.textContent
-          .replace(/\s*\((?:offline|cached offline|downloads once|download needed)[^)]*\)\s*$/i, '')
-          .trim();
-      }
-      const bundled = BUNDLED_OCR_LANGUAGES.has(lang);
-      const cached = bundled || (await isOcrPackCached(lang));
-      const suffix = bundled ? 'offline' : cached ? 'cached offline' : 'downloads once';
-      option.textContent = `${option.dataset.baseLabel} (${suffix})`;
-    }),
-  );
+  await populateOcrLanguageSelect();
 }
 
 function documentHasEmbeddedText() {
@@ -323,6 +277,11 @@ export async function loadDocument(file, options = {}) {
       registerLayouts: true,
       trackObjectUrl: true,
     });
+    // Remember which page came from which page of the original file so page
+    // edits (reorder/rotate/delete) can be saved and restored compactly.
+    getPageWrappers().forEach((wrapper, index) => {
+      wrapper._originalPageIndex = index;
+    });
     showDocument(file);
     initializeOcrWorker(state.ocrLanguage);
     emit('doc:loaded', {
@@ -510,5 +469,9 @@ if (els.ocrLanguage) {
     refreshOcrPackIndicators().catch(() => {});
   });
 }
+
+window.addEventListener('bypass:ocr-packs-changed', () => {
+  refreshOcrPackIndicators().catch(() => {});
+});
 
 refreshOcrPackIndicators().catch(() => {});

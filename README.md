@@ -60,6 +60,33 @@ and has no backend; see [Google Sign-In setup](#google-sign-in-setup).
 
 ---
 
+## What's new in v1.4.0 (persistent page edits, more languages, pack manager)
+
+1. **Page edits are saved with your work** - rotating, deleting, reordering, duplicating,
+   inserting blank pages and merging files are now persisted in local autosave and in `.bypass`
+   project files. Original pages are stored compactly as a page index plus rotation; duplicated,
+   blank and merged pages are embedded as images. Reopening a project rebuilds the page order,
+   rotations, annotations and shapes exactly as you left them (`.bypass` payload version 2; older
+   version 1 project files still open).
+2. **Broader Hindi + Arabic translations** - the Hindi and Arabic interface now covers dynamic
+   tool hints, toasts, banners, OCR pack progress/errors, offline and install notices, project and
+   export messages, plus more of the editor, panel and modal text. Toasts and banners are translated
+   live, including messages that are created or updated after the language is selected.
+3. **OCR language pack manager** - a new **Packs** button next to the OCR language selector opens a
+   searchable manager with 60+ Tesseract languages grouped by region, download progress, cached
+   status, one-click **Use** / **Remove**, and a field for adding any other Tesseract language code.
+   Downloaded packs live in the persistent `bypass-ocr-packs-v1` cache and keep working offline;
+   English and Hindi remain bundled. The OCR dropdown is populated from the same catalog and shows
+   `(offline)`, `(cached offline)` or `(downloads once)` for every language.
+4. **Searchable PDFs for non-Latin scripts** - the invisible OCR text layer now embeds subsetted
+   Unicode fonts (`@pdf-lib/fontkit`, MIT, plus bundled Noto Sans fonts under the SIL Open Font License 1.1) for Devanagari,
+   Arabic, Bengali, Tamil, Telugu, Cyrillic, Greek and extended Latin words, while plain Latin text
+   keeps using Helvetica. Unsupported scripts such as CJK are skipped and reported in the export
+   summary instead of breaking the PDF.
+5. **Service worker `bypass-v12`** - 74 precached entries now include `ocrpacks.js`, the fontkit
+   Unicode font engine and the six Noto Sans font files, so offline OCR and searchable PDF export
+   for these scripts work after the first visit.
+
 ## What's new in v1.3.0 (BentoPDF-inspired toolkit)
 
 1. **Page tools** — a rebuilt Pages drawer with thumbnails and per-page actions: move up/down, rotate 90°
@@ -620,6 +647,7 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
 | OCR | Tesseract.js 5 + bundled English/Hindi data (extra languages on demand) |
 | Capture | html2canvas 1.4 (bundled) |
 | PDF export | jsPDF 2.5 (bundled) |
+| Searchable Unicode PDF | pdf-lib + `@pdf-lib/fontkit` (MIT) + bundled Noto Sans fonts (SIL OFL 1.1, `www/vendor/fonts/OFL.txt`) |
 | Offline / install | Service worker, PWA manifest, `beforeinstallprompt` install flow |
 | Auth | Google Identity Services (web + Electron), `@codetrix-studio/capacitor-google-auth` (Android/iOS) |
 | Desktop | Electron 45, electron-builder 26 (NSIS, DMG, AppImage, deb) |

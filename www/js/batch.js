@@ -38,6 +38,7 @@ function renderBatchList() {
     const name = document.createElement('span');
     name.className = 'batch-item-name';
     name.textContent = file.name;
+    name.setAttribute('data-i18n-skip', '');
     const size = document.createElement('span');
     size.className = 'batch-item-size';
     size.textContent = `${Math.max(1, Math.round(file.size / 1024))} KB`;
@@ -241,6 +242,7 @@ function renderBatchResults(outputs) {
     const name = document.createElement('span');
     name.className = 'batch-result-name';
     name.textContent = output.name;
+    name.setAttribute('data-i18n-skip', '');
     const detail = document.createElement('span');
     detail.className = 'batch-result-detail';
     detail.textContent = output.detail;

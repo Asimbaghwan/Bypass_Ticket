@@ -19,6 +19,7 @@
   <script src="./vendor/html2canvas.min.js" defer></script>
   <script src="./vendor/jspdf.umd.min.js" defer></script>
   <script src="./vendor/pdf-lib.min.js" defer></script>
+  <script src="./vendor/fontkit.umd.min.js" defer></script>
   <script src="./vendor/jszip.min.js" defer></script>
   <script src="./vendor/tesseract/tesseract.min.js" defer></script>
   <script src="./js/transliterate.js" defer></script>
@@ -394,6 +395,10 @@
           <option value="chi_sim">OCR: Chinese (downloads once)</option>
         </select>
       </label>
+      <button id="ocrManagerBtn" type="button" class="ocr-manage-btn" aria-label="Manage OCR language packs" data-tip="Add or remove OCR language packs" data-tip-pos="top">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Packs</span>
+      </button>
       <span class="view-divider" aria-hidden="true"></span>
       <div id="pageNav" class="page-nav hidden" role="group" aria-label="Page navigation">
         <button id="pagePrev" type="button" class="zoom-button" aria-label="Previous page" data-tip="Previous page" data-tip-key="PgUp" data-tip-pos="top">‹</button>
@@ -594,6 +599,38 @@
     </div>
     <div id="bannerStack" class="banner-stack" role="region" aria-label="Notifications" aria-live="polite"></div>
   </section>
+
+  <!-- OCR language pack manager -->
+  <div id="ocrPacksModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ocrPacksTitle" aria-hidden="true">
+    <div class="modal-card modal-card--wide">
+      <div class="modal-head">
+        <div>
+          <p class="modal-eyebrow">OCR</p>
+          <h2 id="ocrPacksTitle" class="modal-title">OCR language packs</h2>
+        </div>
+        <button type="button" class="modal-x" data-close-modal aria-label="Close OCR language packs">×</button>
+      </div>
+      <div class="modal-body ocr-pack-body">
+        <p class="modal-text">English and Hindi are bundled with the app. Download any other language pack once and it is cached on this device for offline OCR and searchable PDFs.</p>
+        <div class="ocr-pack-toolbar">
+          <label class="ocr-pack-search-wrap">
+            <span class="sr-only">Search OCR language packs</span>
+            <input id="ocrPackSearch" type="search" class="field-input" placeholder="Search languages or codes…" autocomplete="off">
+          </label>
+          <p id="ocrPackStorage" class="ocr-pack-storage" role="status" aria-live="polite">Checking offline storage…</p>
+        </div>
+        <ul id="ocrPackList" class="ocr-pack-list" aria-label="Available OCR language packs"></ul>
+        <div class="ocr-pack-custom">
+          <label for="ocrPackCustomInput" class="ocr-pack-custom-label">Add another Tesseract language code</label>
+          <div class="ocr-pack-custom-row">
+            <input id="ocrPackCustomInput" type="text" class="field-input" placeholder="e.g. nld, jpn, chi_tra" maxlength="21" autocomplete="off" spellcheck="false" aria-label="Custom Tesseract language code">
+            <button id="ocrPackCustomAdd" type="button" class="btn-primary btn-sm">Download pack</button>
+          </div>
+          <p class="ocr-pack-hint">Codes come from the Tesseract <code>tessdata_fast</code> collection. Downloaded packs work offline with OCR and searchable PDF exports.</p>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Signature modal -->
   <div id="signatureModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="signatureTitle" aria-hidden="true">

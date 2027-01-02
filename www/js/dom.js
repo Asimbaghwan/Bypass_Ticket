@@ -51,6 +51,7 @@ export const els = {
   zoomIn: byId('zoomIn'),
   zoomPercent: byId('zoomPercent'),
   ocrLanguage: byId('ocrLanguage'),
+  ocrManagerBtn: byId('ocrManagerBtn'),
 
   // Page navigation
   pageNav: byId('pageNav'),
@@ -170,4 +171,12 @@ export const els = {
 
   // Help modal
   helpModal: byId('helpModal'),
+
+  // OCR language pack manager
+  ocrPacksModal: byId('ocrPacksModal'),
+  ocrPackSearch: byId('ocrPackSearch'),
+  ocrPackList: byId('ocrPackList'),
+  ocrPackCustomInput: byId('ocrPackCustomInput'),
+  ocrPackCustomAdd: byId('ocrPackCustomAdd'),
+  ocrPackStorage: byId('ocrPackStorage'),
 };

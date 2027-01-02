@@ -1,7 +1,7 @@
-/* Bypass Document Studio — offline service worker.
-   Precaches the app shell, PDF renderer, export libraries, fonts and the
-   bundled OCR engine + English/Hindi language data. */
-const VERSION = 'bypass-v11';
+/* Bypass Document Studio - offline service worker.
+   Precaches the app shell, PDF renderer, export libraries, Unicode fonts and
+   the bundled OCR engine + English/Hindi language data. */
+const VERSION = 'bypass-v12';
 const OCR_CACHE = 'bypass-ocr-packs-v1';
 const OCR_TESSDATA_ORIGIN = 'https://tessdata.projectnaptha.com';
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
@@ -40,6 +40,7 @@ const PRECACHE = [
   './js/minibar.js',
   './js/modal.js',
   './js/objects.js',
+  './js/ocrpacks.js',
   './js/pageops.js',
   './js/pages.js',
   './js/panels.js',
@@ -60,6 +61,7 @@ const PRECACHE = [
   './vendor/html2canvas.min.js',
   './vendor/jspdf.umd.min.js',
   './vendor/pdf-lib.min.js',
+  './vendor/fontkit.umd.min.js',
   './vendor/jszip.min.js',
   './vendor/tesseract/tesseract.min.js',
   './vendor/tesseract/worker.min.js',
@@ -71,6 +73,12 @@ const PRECACHE = [
   './vendor/tesseract/lang/hin.traineddata.gz',
   './vendor/fonts/dm-sans-latin.woff2',
   './vendor/fonts/manrope-latin.woff2',
+  './vendor/fonts/NotoSans-Regular.ttf',
+  './vendor/fonts/NotoSansArabic-Regular.ttf',
+  './vendor/fonts/NotoSansBengali-Regular.ttf',
+  './vendor/fonts/NotoSansDevanagari-Regular.ttf',
+  './vendor/fonts/NotoSansTamil-Regular.ttf',
+  './vendor/fonts/NotoSansTelugu-Regular.ttf',
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];

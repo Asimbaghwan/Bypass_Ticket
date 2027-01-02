@@ -298,27 +298,179 @@ function isWordRedacted(bbox, canvas, boxes) {
   return boxes.some((box) => cx >= box.x - 0.5 && cx <= box.x + box.w + 0.5 && cy >= box.y - 0.5 && cy <= box.y + box.h + 0.5);
 }
 
-function encodeOcrText(text) {
-  const replacements = {
-    '\u2018': "'",
-    '\u2019': "'",
-    '\u201C': '"',
-    '\u201D': '"',
-    '\u2013': '-',
-    '\u2014': '-',
-    '\u2026': '...',
-    '\u00A0': ' ',
-  };
-  let out = '';
+// Unicode fonts embedded (subset) for non-WinAnsi OCR text such as Hindi,
+// Arabic, Bengali, Tamil, Telugu, Cyrillic and Greek. CJK characters are
+// skipped because no bundled font covers them.
+const UNICODE_FONT_FILES = {
+  devanagari: 'NotoSansDevanagari-Regular.ttf',
+  arabic: 'NotoSansArabic-Regular.ttf',
+  bengali: 'NotoSansBengali-Regular.ttf',
+  tamil: 'NotoSansTamil-Regular.ttf',
+  telugu: 'NotoSansTelugu-Regular.ttf',
+  cyrillic: 'NotoSans-Regular.ttf',
+  greek: 'NotoSans-Regular.ttf',
+  'latin-ext': 'NotoSans-Regular.ttf',
+};
+
+const WINANSI_EXTRA = new Set(
+  [
+    0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039,
+    0x0152, 0x017d, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122,
+    0x0161, 0x203a, 0x0153, 0x017e, 0x0178,
+  ],
+);
+
+function isWinAnsiCodePoint(cp) {
+  return (cp >= 32 && cp <= 126) || (cp >= 160 && cp <= 255) || WINANSI_EXTRA.has(cp);
+}
+
+function scriptForCodePoint(cp) {
+  if (cp >= 0x0900 && cp <= 0x097f) return 'devanagari';
+  if (cp >= 0xa8e0 && cp <= 0xa8ff) return 'devanagari';
+  if (cp >= 0x0600 && cp <= 0x06ff) return 'arabic';
+  if (cp >= 0x0750 && cp <= 0x077f) return 'arabic';
+  if (cp >= 0x08a0 && cp <= 0x08ff) return 'arabic';
+  if (cp >= 0xfb50 && cp <= 0xfdff) return 'arabic';
+  if (cp >= 0xfe70 && cp <= 0xfeff) return 'arabic';
+  if (cp >= 0x0980 && cp <= 0x09ff) return 'bengali';
+  if (cp >= 0x0b80 && cp <= 0x0bff) return 'tamil';
+  if (cp >= 0x0c00 && cp <= 0x0c7f) return 'telugu';
+  if (cp >= 0x0400 && cp <= 0x052f) return 'cyrillic';
+  if ((cp >= 0x0370 && cp <= 0x03ff) || (cp >= 0x1f00 && cp <= 0x1fff)) return 'greek';
+  if (cp >= 0x3040 && cp <= 0x30ff) return null; // Japanese kana
+  if (cp >= 0x3400 && cp <= 0x9fff) return null; // CJK ideographs
+  if (cp >= 0xac00 && cp <= 0xd7af) return null; // Hangul
+  if (cp >= 0x10000 && cp <= 0x1ffff) return null; // supplementary scripts/emoji
+  if (isWinAnsiCodePoint(cp)) return 'helvetica';
+  if (cp >= 0x0100 && cp <= 0x024f) return 'latin-ext';
+  return 'latin-ext';
+}
+
+/** Split an OCR word into runs that can each be drawn with one font. */
+function splitUnicodeRuns(text) {
+  const runs = [];
+  let previous = 'helvetica';
   for (const char of String(text || '')) {
-    const mapped = replacements[char] || char;
-    for (const piece of mapped) {
-      const code = piece.codePointAt(0);
-      if (code >= 32 && code <= 126) out += piece;
-      else if (code >= 160 && code <= 255) out += piece;
+    const cp = char.codePointAt(0);
+    if (cp < 32 || cp === 0x7f) continue;
+    let script;
+    if (/\s/.test(char)) {
+      script = previous;
+    } else if (cp === 0x200c || cp === 0x200d) {
+      script = previous;
+    } else {
+      script = scriptForCodePoint(cp);
+    }
+    if (!script) {
+      previous = 'helvetica';
+      continue;
+    }
+    previous = script;
+    const last = runs[runs.length - 1];
+    if (last && last.script === script) last.text += char;
+    else runs.push({ script, text: char });
+  }
+  return runs.map((run) => ({ ...run, text: run.text.trim() })).filter((run) => run.text);
+}
+
+async function loadUnicodeFont(pdf, script, cache, state) {
+  if (cache[script]) return cache[script];
+  const file = UNICODE_FONT_FILES[script];
+  if (!file) return null;
+  if (!window.fontkit || typeof pdf.registerFontkit !== 'function') {
+    throw new Error('The Unicode font engine for searchable PDFs did not load.');
+  }
+  if (!state.registered) {
+    pdf.registerFontkit(window.fontkit);
+    state.registered = true;
+  }
+  const url = new URL(`./vendor/fonts/${file}`, document.baseURI).href;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load Unicode font ${file}.`);
+  const bytes = await response.arrayBuffer();
+  const font = await pdf.embedFont(bytes, { subset: true });
+  cache[script] = font;
+  return font;
+}
+
+async function drawSearchableWord({
+  pdf,
+  lib,
+  page,
+  helvetica,
+  fontCache,
+  fontState,
+  text,
+  bbox,
+  drawX,
+  drawY,
+  drawW,
+  drawH,
+  scaleX,
+  scaleY,
+  counters,
+}) {
+  const runs = splitUnicodeRuns(text);
+  if (!runs.length) {
+    counters.skipped += 1;
+    return;
+  }
+  const prepared = [];
+  for (const run of runs) {
+    let font;
+    if (run.script === 'helvetica') font = helvetica;
+    else {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        font = await loadUnicodeFont(pdf, run.script, fontCache, fontState);
+      } catch (error) {
+        console.warn('Unicode font unavailable for searchable PDF.', error);
+        font = null;
+      }
+    }
+    if (font) prepared.push({ text: run.text, font, script: run.script });
+  }
+  if (!prepared.length) {
+    counters.skipped += 1;
+    return;
+  }
+  const width = (bbox.x1 - bbox.x0) * scaleX;
+  const height = (bbox.y1 - bbox.y0) * scaleY;
+  let size = Math.max(3, height * 0.94);
+  try {
+    const measuredTotal = prepared.reduce(
+      (total, item) => total + item.font.widthOfTextAtSize(item.text, size),
+      0,
+    );
+    if (measuredTotal > width * 1.06 && measuredTotal > 0) {
+      size *= (width * 1.06) / measuredTotal;
+    }
+  } catch {
+    counters.skipped += 1;
+    return;
+  }
+  let x = drawX + bbox.x0 * scaleX;
+  const y = drawY + drawH - bbox.y1 * scaleY + height * 0.08;
+  let drew = 0;
+  for (const item of prepared) {
+    try {
+      page.drawText(item.text, {
+        x,
+        y,
+        size,
+        font: item.font,
+        opacity: 0,
+        color: lib.rgb(0, 0, 0),
+      });
+      x += item.font.widthOfTextAtSize(item.text, size);
+      drew += 1;
+      if (item.script !== 'helvetica') counters.unicodeRuns += 1;
+    } catch (error) {
+      // Characters unsupported by the selected font are skipped.
     }
   }
-  return out.replace(/\s+/g, ' ').trim();
+  if (drew) counters.words += 1;
+  else counters.skipped += 1;
 }
 
 async function exportSearchablePdf(base, allPages, reportProgress, busyText) {
@@ -333,8 +485,10 @@ async function exportSearchablePdf(base, allPages, reportProgress, busyText) {
   if (!worker) throw new Error('The OCR language pack could not be loaded.');
 
   const pdf = await PDFLib.PDFDocument.create();
-  const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
-  let wordsAdded = 0;
+  const helvetica = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+  const fontCache = {};
+  const fontState = { registered: false };
+  const counters = { words: 0, unicodeRuns: 0, skipped: 0 };
 
   for (let index = 0; index < canvases.length; index += 1) {
     const canvas = canvases[index];
@@ -365,21 +519,24 @@ async function exportSearchablePdf(base, allPages, reportProgress, busyText) {
       if (!bbox || ![bbox.x0, bbox.y0, bbox.x1, bbox.y1].every(Number.isFinite)) continue;
       if (bbox.x1 <= bbox.x0 || bbox.y1 <= bbox.y0) continue;
       if (isWordRedacted(bbox, canvas, boxes)) continue;
-      const text = encodeOcrText(word.text);
-      if (!text) continue;
-      const width = (bbox.x1 - bbox.x0) * scaleX;
-      const height = (bbox.y1 - bbox.y0) * scaleY;
-      let size = Math.max(3, height * 0.94);
-      try {
-        const measured = font.widthOfTextAtSize(text, size);
-        if (measured > width * 1.06 && measured > 0) size *= (width * 1.06) / measured;
-        const x = drawX + bbox.x0 * scaleX;
-        const y = drawY + drawH - bbox.y1 * scaleY + height * 0.08;
-        page.drawText(text, { x, y, size, font, opacity: 0, color: PDFLib.rgb(0, 0, 0) });
-        wordsAdded += 1;
-      } catch (error) {
-        // Characters unsupported by the standard PDF font are skipped.
-      }
+      // eslint-disable-next-line no-await-in-loop
+      await drawSearchableWord({
+        pdf,
+        lib: PDFLib,
+        page,
+        helvetica,
+        fontCache,
+        fontState,
+        text: word.text,
+        bbox,
+        drawX,
+        drawY,
+        drawW,
+        drawH,
+        scaleX,
+        scaleY,
+        counters,
+      });
     }
     reportProgress(0.4 + ((index + 1) / canvases.length) * 0.5, `${busyText} · OCR page ${index + 1} of ${canvases.length}`);
     // eslint-disable-next-line no-await-in-loop
@@ -400,9 +557,16 @@ async function exportSearchablePdf(base, allPages, reportProgress, busyText) {
   const blob = new Blob([bytes], { type: 'application/pdf' });
   const filename = `${base}-searchable.pdf`;
   downloadBlob(blob, filename);
+  const parts = [
+    `${canvases.length} page${canvases.length > 1 ? 's' : ''}`,
+    `${counters.words} OCR words in invisible text layer`,
+  ];
+  if (counters.unicodeRuns > 0) parts.push('Unicode script fonts embedded');
+  if (counters.skipped > 0) parts.push(`${counters.skipped} unsupported word${counters.skipped === 1 ? '' : 's'} skipped`);
+  parts.push(filename);
   return {
     message: 'Saved searchable PDF',
-    detail: `${canvases.length} page${canvases.length > 1 ? 's' : ''} · ${wordsAdded} OCR words in invisible text layer · ${filename}`,
+    detail: parts.join(' · '),
   };
 }
 
