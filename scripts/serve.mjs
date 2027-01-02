@@ -92,5 +92,7 @@ server.on('error', (error) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`\n  Bypass Document Studio is running at:\n\n  http://localhost:${port}/\n\n  Press Ctrl+C to stop.\n`);
+  const address = server.address();
+  const actualPort = address && typeof address === 'object' ? address.port : port;
+  console.log(`\n  Bypass Document Studio is running at:\n\n  http://localhost:${actualPort}/\n\n  Press Ctrl+C to stop.\n`);
 });

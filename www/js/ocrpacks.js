@@ -86,6 +86,8 @@ const CODE_PATTERN = /^[a-z][a-z0-9_]{1,20}$/;
 
 let cachedPacks = new Set();
 let activeDownloads = new Map();
+const downloadProgress = new Map();
+let persistRequested = false;
 
 export function ocrLanguageLabel(language) {
   const code = String(language || 'eng');
@@ -158,6 +160,18 @@ export async function getCachedOcrPacks() {
 
 function dispatchPacksChanged(code = '') {
   window.dispatchEvent(new CustomEvent('bypass:ocr-packs-changed', { detail: { code } }));
+}
+
+async function requestPersistentStorage() {
+  if (persistRequested) return;
+  persistRequested = true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      await navigator.storage.persist();
+    }
+  } catch {
+    /* storage persistence is best-effort */
+  }
 }
 
 /** Choose the base label shown in the OCR dropdown before status suffixes. */
@@ -285,6 +299,8 @@ export async function downloadOcrPack(code, { onProgress = null } = {}) {
   if (BUNDLED_OCR_LANGUAGES.has(lang)) return { code: lang, cached: true, bundled: true };
   if (await isOcrPackCached(lang)) {
     cachedPacks.add(lang);
+    rememberCustomCode(lang);
+    dispatchPacksChanged(lang);
     return { code: lang, cached: true };
   }
   if (typeof caches === 'undefined') {
@@ -305,6 +321,7 @@ export async function downloadOcrPack(code, { onProgress = null } = {}) {
   );
   cachedPacks.add(lang);
   rememberCustomCode(lang);
+  await requestPersistentStorage();
   dispatchPacksChanged(lang);
   return { code: lang, cached: true, size: blob.size };
 }
@@ -372,6 +389,20 @@ function makeButton(label, className, onClick) {
   return button;
 }
 
+/** Remember download progress so re-rendering the list keeps the current percentage. */
+function updatePackProgress(code, fraction) {
+  const percent = Math.round(fraction * 100);
+  downloadProgress.set(code, percent);
+  const row = els.ocrPackList?.querySelector(`.ocr-pack-row[data-lang="${code}"]`);
+  if (row) {
+    const progress = row.querySelector('.ocr-pack-progress');
+    const button = row.querySelector('.ocr-pack-actions .btn-primary');
+    if (progress) progress.textContent = `${percent}%`;
+    if (button) button.textContent = `Downloading… ${percent}%`;
+  }
+  return percent;
+}
+
 export async function renderOcrPacks() {
   if (!els.ocrPackList) return;
   cachedPacks = await getCachedOcrPacks();
@@ -402,7 +433,7 @@ export async function renderOcrPacks() {
     empty.textContent = 'No language packs match that search. You can still add a Tesseract code above.';
     els.ocrPackList.appendChild(empty);
   }
-  const active = els.ocrLanguage?.value || stateLangFallback();
+  const active = els.ocrLanguage?.value || 'eng';
   filtered.forEach((pack) => {
     const cached = cachedPacks.has(pack.code);
     const bundled = BUNDLED_OCR_LANGUAGES.has(pack.code);
@@ -451,50 +482,45 @@ export async function renderOcrPacks() {
       );
     } else {
       const state = activeDownloads.get(pack.code);
-      const downloadBtn = makeButton(
-        state ? 'Downloading…' : 'Download',
-        'btn-primary btn-sm',
-        async () => {
-          if (activeDownloads.has(pack.code)) return;
-          const run = (async () => {
-            try {
-              progress.textContent = '0%';
-              await downloadOcrPack(pack.code, {
-                onProgress: (fraction) => {
-                  const percent = Math.round(fraction * 100);
-                  progress.textContent = `${percent}%`;
-                  downloadBtn.textContent = `Downloading… ${percent}%`;
-                },
-              });
-              showToast(`${pack.name} OCR pack saved for offline use.`, { type: 'success', duration: 2600 });
-              await populateOcrLanguageSelect();
-              await renderOcrPacks();
-            } catch (error) {
-              console.error('OCR pack download failed.', error);
-              showToast(error?.message || `Could not download the ${pack.name} OCR pack.`, {
-                type: 'error',
-                duration: 4200,
-              });
-              await renderOcrPacks();
-            } finally {
-              activeDownloads.delete(pack.code);
-            }
-          })();
-          activeDownloads.set(pack.code, run);
-          await run;
-        },
-      );
+      const percent = downloadProgress.get(pack.code);
+      const label = state
+        ? Number.isFinite(percent)
+          ? `Downloading… ${percent}%`
+          : 'Downloading…'
+        : 'Download';
+      const downloadBtn = makeButton(label, 'btn-primary btn-sm', async () => {
+        if (activeDownloads.has(pack.code)) return;
+        downloadProgress.set(pack.code, 0);
+        const run = (async () => {
+          try {
+            updatePackProgress(pack.code, 0);
+            await downloadOcrPack(pack.code, {
+              onProgress: (fraction) => updatePackProgress(pack.code, fraction),
+            });
+            showToast(`${pack.name} OCR pack saved for offline use.`, { type: 'success', duration: 2600 });
+          } catch (error) {
+            console.error('OCR pack download failed.', error);
+            showToast(error?.message || `Could not download the ${pack.name} OCR pack.`, {
+              type: 'error',
+              duration: 4200,
+            });
+          } finally {
+            activeDownloads.delete(pack.code);
+            downloadProgress.delete(pack.code);
+          }
+          await renderOcrPacks();
+        })();
+        activeDownloads.set(pack.code, run);
+        await run;
+      });
       if (state) downloadBtn.disabled = true;
+      if (Number.isFinite(percent)) progress.textContent = `${percent}%`;
       actions.append(progress, downloadBtn);
     }
     row.append(info, actions);
     els.ocrPackList.appendChild(row);
   });
   updateStorageSummary().catch(() => {});
-}
-
-function stateLangFallback() {
-  return els.ocrLanguage?.value || 'eng';
 }
 
 function selectOcrLanguage(code) {
@@ -517,18 +543,18 @@ async function downloadCustomPack() {
   }
   if (activeDownloads.has(code)) return;
   if (els.ocrPackCustomAdd) els.ocrPackCustomAdd.disabled = true;
+  downloadProgress.set(code, 0);
   const run = (async () => {
     try {
       const result = await downloadOcrPack(code, {
         onProgress: (fraction) => {
+          const percent = updatePackProgress(code, fraction);
           if (els.ocrPackCustomAdd) {
-            els.ocrPackCustomAdd.textContent = `Downloading… ${Math.round(fraction * 100)}%`;
+            els.ocrPackCustomAdd.textContent = `Downloading… ${percent}%`;
           }
         },
       });
-      await populateOcrLanguageSelect();
       input.value = '';
-      await renderOcrPacks();
       showToast(
         result.bundled || result.cached
           ? `${ocrLanguageLabel(code)} is already available offline.`
@@ -543,11 +569,13 @@ async function downloadCustomPack() {
       });
     } finally {
       activeDownloads.delete(code);
+      downloadProgress.delete(code);
       if (els.ocrPackCustomAdd) {
         els.ocrPackCustomAdd.disabled = false;
         els.ocrPackCustomAdd.textContent = 'Download pack';
       }
     }
+    await renderOcrPacks();
   })();
   activeDownloads.set(code, run);
   await run;
@@ -583,9 +611,6 @@ function setupOcrPackUi() {
   }
   window.addEventListener('bypass:ocr-packs-changed', () => {
     refreshOcrPackIndicators().catch(() => {});
-    if (els.ocrPacksModal && !els.ocrPacksModal.classList.contains('hidden')) {
-      renderOcrPacks().catch(() => {});
-    }
   });
 }
 

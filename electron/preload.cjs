@@ -12,6 +12,6 @@ contextBridge.exposeInMainWorld('bypassDesktop', {
   isDesktop: true,
   platform: process.platform,
   platformLabel: PLATFORM_LABELS[process.platform] || process.platform,
-  printHtml: (html) => ipcRenderer.invoke('bypass:print-html', html),
+  printHtml: (html, pageSize) => ipcRenderer.invoke('bypass:print-html', html, pageSize),
   openExternal: (url) => ipcRenderer.invoke('bypass:open-external', url),
 });

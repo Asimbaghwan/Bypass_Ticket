@@ -106,6 +106,14 @@ function isAppUrl(url) {
   return originOf(url) === originOf(serverUrl);
 }
 
+function isTrustedSender(event) {
+  try {
+    return isAppUrl(event.senderFrame && event.senderFrame.url);
+  } catch {
+    return false;
+  }
+}
+
 function isGoogleAuthUrl(url) {
   try {
     const parsed = new URL(url);
@@ -188,7 +196,8 @@ function createWindow() {
   });
 
   contents.on('will-navigate', (event, url) => {
-    if (isAppUrl(url) || isGoogleAuthUrl(url)) return;
+    // Google sign-in runs in its own popup window; the main workspace stays on the app origin.
+    if (isAppUrl(url)) return;
     event.preventDefault();
     openExternal(url);
   });
@@ -207,7 +216,8 @@ function setupDownloads() {
   });
 }
 
-function printHtml(html) {
+function printHtml(html, pageSize = 'A4') {
+  const paperSize = pageSize === 'Letter' ? 'Letter' : 'A4';
   return new Promise((resolve) => {
     if (!html || html.length > 96 * 1024 * 1024) {
       resolve({ ok: false, error: 'The print data was empty or too large.' });
@@ -266,7 +276,7 @@ function printHtml(html) {
             {
               silent: false,
               printBackground: true,
-              pageSize: 'A4',
+              pageSize: paperSize,
               margins: { marginType: 'none' },
             },
             (success, failureReason) => {
@@ -290,7 +300,8 @@ function printHtml(html) {
 }
 
 function setupIpc() {
-  ipcMain.handle('bypass:open-external', (_event, url) => {
+  ipcMain.handle('bypass:open-external', (event, url) => {
+    if (!isTrustedSender(event)) return false;
     if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
       openExternal(url);
       return true;
@@ -298,7 +309,12 @@ function setupIpc() {
     return false;
   });
 
-  ipcMain.handle('bypass:print-html', (_event, html) => printHtml(String(html || '')));
+  ipcMain.handle('bypass:print-html', (event, html, pageSize) => {
+    if (!isTrustedSender(event)) {
+      return { ok: false, error: 'The print request did not come from the app window.' };
+    }
+    return printHtml(String(html || ''), pageSize === 'Letter' ? 'Letter' : 'A4');
+  });
 }
 
 function setupMenu() {

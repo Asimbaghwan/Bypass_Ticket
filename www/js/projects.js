@@ -20,6 +20,19 @@ let activeProjectId = null;
 let autosaveTimer = 0;
 let saving = false;
 let pendingAutosave = false;
+let persistRequested = false;
+
+async function requestPersistentStorage() {
+  if (persistRequested) return;
+  persistRequested = true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      await navigator.storage.persist();
+    }
+  } catch {
+    /* storage persistence is best-effort */
+  }
+}
 
 function openDb() {
   if (dbPromise) return dbPromise;
@@ -177,6 +190,19 @@ export async function saveProject({ toast = false, silent = false } = {}) {
     }
     const record = buildRecord();
     record.id = activeProjectId;
+    // Autosave includes the source file plus annotations, page images and thumbnail.
+    const serializedBytes = new Blob([JSON.stringify(record)]).size + (record.file?.size || 0);
+    if (serializedBytes > MAX_AUTOSAVE_BYTES) {
+      setAutosaveStatus('Project too large for local autosave', 'warn');
+      if (toast) {
+        showToast('This project is over 60 MB after page edits. Use Save copy (.bypass).', {
+          type: 'info',
+          duration: 3400,
+        });
+      }
+      return false;
+    }
+    await requestPersistentStorage();
     await putProject(record);
     // Trim older recents beyond the cap.
     try {

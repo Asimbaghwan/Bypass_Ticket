@@ -1,7 +1,7 @@
 /* Bypass Document Studio - offline service worker.
    Precaches the app shell, PDF renderer, export libraries, Unicode fonts and
    the bundled OCR engine + English/Hindi language data. */
-const VERSION = 'bypass-v12';
+const VERSION = 'bypass-v14';
 const OCR_CACHE = 'bypass-ocr-packs-v1';
 const OCR_TESSDATA_ORIGIN = 'https://tessdata.projectnaptha.com';
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
@@ -34,6 +34,7 @@ const PRECACHE = [
   './js/export.js',
   './js/forms.js',
   './js/history.js',
+  './js/i18n-data.js',
   './js/i18n.js',
   './js/install.js',
   './js/main.js',

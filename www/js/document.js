@@ -7,7 +7,7 @@ import {
   OCR_PACK_BASE,
   isOcrPackCached,
   ocrLanguageLabel,
-  populateOcrLanguageSelect,
+  refreshOcrPackIndicators,
 } from './ocrpacks.js';
 import { pdfTextLayouts, state } from './state.js';
 import { showToast } from './toast.js';
@@ -16,11 +16,6 @@ import { refreshZoomLayout, resetZoom } from './zoom.js';
 const OCR_PACK_BANNER_ID = 'ocr-pack';
 const NO_TEXT_BANNER_ID = 'no-embedded-text';
 let onDocumentCleared = null;
-
-/** Update OCR <option> labels with offline availability / one-time download hints. */
-export async function refreshOcrPackIndicators() {
-  await populateOcrLanguageSelect();
-}
 
 function documentHasEmbeddedText() {
   return getPageWrappers().some((wrapper) => {
@@ -469,9 +464,5 @@ if (els.ocrLanguage) {
     refreshOcrPackIndicators().catch(() => {});
   });
 }
-
-window.addEventListener('bypass:ocr-packs-changed', () => {
-  refreshOcrPackIndicators().catch(() => {});
-});
 
 refreshOcrPackIndicators().catch(() => {});

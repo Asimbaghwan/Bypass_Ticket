@@ -14,6 +14,7 @@
     "start": "node scripts/serve.mjs",
     "dev": "node scripts/serve.mjs",
     "test": "node verify.mjs",
+    "test:smoke": "node scripts/smoke.mjs",
     "build:css": "tailwindcss -i ./src/styles.css -o ./www/css/styles.css --minify",
     "watch:css": "tailwindcss -i ./src/styles.css -o ./www/css/styles.css --watch",
     "android:sync": "cap sync android",

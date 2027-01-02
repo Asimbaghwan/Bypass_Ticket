@@ -46,6 +46,25 @@ function main() {
 
   check('package.json has a version', /^\d+\.\d+\.\d+/.test(pkg.version || ''), pkg.version || 'missing');
   check('package.json exposes a test script', Boolean(pkg.scripts && pkg.scripts.test));
+
+  const androidGradle = read('android/app/build.gradle');
+  const iosProject = read('ios/App/App.xcodeproj/project.pbxproj');
+  const androidVersion = /versionName\s+"([^"]+)"/.exec(androidGradle);
+  const iosVersions = [...iosProject.matchAll(/MARKETING_VERSION\s*=\s*([^;]+);/g)].map((match) => match[1].trim());
+  check(
+    'Android versionName matches package.json',
+    Boolean(androidVersion && androidVersion[1] === pkg.version),
+    androidVersion ? androidVersion[1] : 'missing',
+  );
+  check(
+    'iOS MARKETING_VERSION matches package.json',
+    iosVersions.length > 0 && iosVersions.every((version) => version === pkg.version),
+    [...new Set(iosVersions)].join(', ') || 'missing',
+  );
+  check(
+    'index.html defines a Content-Security-Policy',
+    /<meta\s+http-equiv=["']Content-Security-Policy["']/i.test(html),
+  );
   check('sw.js defines a VERSION', Boolean(swVersion), swVersion || 'missing');
   check('sw.js VERSION uses bypass-vN format', Boolean(swVersion && /^bypass-v\d+$/.test(swVersion)));
   check(
@@ -177,6 +196,10 @@ function main() {
     'CI workflow exists and runs npm test on push/pull_request',
     /pull_request/.test(ciWorkflow) && /npm test/.test(ciWorkflow),
   );
+  check(
+    'CI workflow runs the headless smoke test',
+    /npm run test:smoke/.test(ciWorkflow),
+  );
 
   const localImages = [...readme.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)]
     .map((match) => match[1].trim())
@@ -194,8 +217,16 @@ function main() {
       statSync(resolve(root, 'www/css/styles.css')).size > 0,
   );
 
+  const electronFiles = existsSync(join(root, 'electron'))
+    ? readdirSync(join(root, 'electron')).filter((file) => file.endsWith('.cjs'))
+    : [];
+  const scriptFiles = existsSync(join(root, 'scripts'))
+    ? readdirSync(join(root, 'scripts')).filter((file) => file.endsWith('.mjs'))
+    : [];
   const syntaxTargets = [
     ...jsFiles.map((file) => `www/js/${file}`),
+    ...electronFiles.map((file) => `electron/${file}`),
+    ...scriptFiles.map((file) => `scripts/${file}`),
     'www/sw.js',
     'verify.mjs',
     'check-status.mjs',

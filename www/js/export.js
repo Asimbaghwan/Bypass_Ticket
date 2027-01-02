@@ -171,21 +171,23 @@ async function sharePdf(blob, filename) {
   );
 }
 
-function buildPrintHtml(canvases) {
+function buildPrintHtml(canvases, format = 'a4') {
   const images = canvases
     .map((canvas) => `<img src="${canvas.toDataURL('image/jpeg', 0.95)}" alt="">`)
     .join('');
-  return `<!DOCTYPE html><html><head><title>Print</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}img:last-child{page-break-after:auto}</style></head><body>${images}</body></html>`;
+  const pageSize = format === 'letter' ? 'letter' : 'A4';
+  return `<!DOCTYPE html><html><head><title>Print</title><style>@page{size:${pageSize};margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}img:last-child{page-break-after:auto}</style></head><body>${images}</body></html>`;
 }
 
-async function printCanvases(canvases) {
-  const printHtml = buildPrintHtml(canvases);
+async function printCanvases(canvases, format = 'a4') {
+  const printHtml = buildPrintHtml(canvases, format);
+  const desktopPageSize = format === 'letter' ? 'Letter' : 'A4';
   const desktop = window.bypassDesktop;
 
   // Electron shell: use Chromium's native print dialog through the preload bridge.
   if (desktop && typeof desktop.printHtml === 'function') {
     try {
-      const result = await desktop.printHtml(printHtml);
+      const result = await desktop.printHtml(printHtml, desktopPageSize);
       if (!result || !result.ok) {
         throw new Error((result && result.error) || 'Printing was canceled.');
       }
@@ -666,7 +668,7 @@ async function runExport(mode) {
   else if (mode.startsWith('pdf')) busyLabel = 'Preparing PDF…';
   else if (mode.startsWith('zip')) busyLabel = 'Preparing ZIP…';
   else if (mode.startsWith('png') || mode.startsWith('jpg')) busyLabel = 'Preparing images…';
-  else if (mode === 'print') busyLabel = 'Preparing print…';
+  else if (mode.startsWith('print')) busyLabel = 'Preparing print…';
   else if (mode === 'share-pdf') busyLabel = 'Preparing share…';
 
   button.disabled = true;
@@ -684,7 +686,7 @@ async function runExport(mode) {
   if (cleanedEmpty) notifyDocChanged('commit', 'cleanup');
 
   const totalPages = allPages.length;
-  const isPdfMode = mode.startsWith('pdf') || mode === 'share-pdf' || mode === 'print';
+  const isPdfMode = mode.startsWith('pdf') || mode === 'share-pdf' || mode.startsWith('print');
   const busyText = busyLabel.replace(/…$/, '');
   const progressId = 'export-progress';
   const reportProgress = (fraction, text) => {
@@ -718,9 +720,10 @@ async function runExport(mode) {
         },
         { allPages },
       );
-      if (mode === 'print') {
+      if (mode.startsWith('print')) {
         dismissBanner(progressId);
-        const started = await printCanvases(canvases);
+        const format = mode === 'print-letter' ? 'letter' : 'a4';
+        const started = await printCanvases(canvases, format);
         if (started) showToast('Print dialog requested.', { duration: 1800 });
       } else {
         reportProgress(0.92, 'Assembling PDF pages…');

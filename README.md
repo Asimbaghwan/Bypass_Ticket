@@ -83,9 +83,14 @@ and has no backend; see [Google Sign-In setup](#google-sign-in-setup).
    Arabic, Bengali, Tamil, Telugu, Cyrillic, Greek and extended Latin words, while plain Latin text
    keeps using Helvetica. Unsupported scripts such as CJK are skipped and reported in the export
    summary instead of breaking the PDF.
-5. **Service worker `bypass-v12`** - 74 precached entries now include `ocrpacks.js`, the fontkit
-   Unicode font engine and the six Noto Sans font files, so offline OCR and searchable PDF export
-   for these scripts work after the first visit.
+5. **Service worker `bypass-v14`** - 75 precached entries include `ocrpacks.js`, the fontkit
+   Unicode font engine, the six Noto Sans font files and the split Hindi/Arabic dictionary data
+   module, so offline OCR, translation and searchable PDF export work after the first visit.
+6. **Release polish** - printing offers explicit A4 and Letter page sizes in both the browser and
+   the desktop app; OCR pack downloads keep their progress when the list re-renders and request
+   persistent storage; autosave checks the full project size including embedded page images; the
+   Hindi/Arabic dictionaries live in `www/js/i18n-data.js`; and the app validates IPC senders, locks
+   the desktop window to the app origin and enforces a restrictive Content-Security-Policy.
 
 ## What's new in v1.3.0 (BentoPDF-inspired toolkit)
 
@@ -279,7 +284,7 @@ electron/ (Electron desktop shell, Windows / macOS / Linux)
  └─ static-server.cjs      tiny loopback static server for the bundled www/ folder
 
 ios/App (Capacitor 6 Xcode/CocoaPods project)
- ├─ App/App.xcodeproj      Xcode project (MARKETING_VERSION 1.2.0, CURRENT_PROJECT_VERSION 5)
+ ├─ App/App.xcodeproj      Xcode project (MARKETING_VERSION 1.4.0, CURRENT_PROJECT_VERSION 6)
  ├─ App/App/Info.plist     URL scheme placeholder for native iOS Google sign-in
  └─ App/Podfile            Capacitor + GoogleAuth pods (installed by `npx cap sync ios` on macOS)
 
@@ -332,6 +337,7 @@ Open **http://localhost:5173/** and click **Try demo — no sign-in** (or use Go
 |---|---|
 | `npm start` | Zero-dependency static dev server on port 5173 |
 | `npm test` | Run `verify.mjs` checks (service-worker precache, DOM ids, README assets, workflows, JS syntax); exits non-zero on failure |
+| `npm run test:smoke` | Headless Chrome/Edge smoke test (upload, OCR pack manager, A4/Letter print bridge, PDF export, i18n, autosave); set `CHROME_PATH` if the browser is not auto-detected |
 | `npm run build:css` | Compile/minify `src/styles.css` → `www/css/styles.css` |
 | `npm run watch:css` | Rebuild CSS on change |
 | `npm run desktop` | Run the Electron desktop app against `www/` |
@@ -438,7 +444,7 @@ asset is unavailable, run that workflow with the release tag or build locally wi
 ### iOS (native Capacitor scaffold)
 
 `ios/App` is a Capacitor 6 Xcode/CocoaPods project with bundle ID `com.asimbaghwan.bypassticket`,
-marketing version `1.2.0` and a URL-scheme placeholder in `Info.plist`. Building requires macOS with
+marketing version `1.4.0` and a URL-scheme placeholder in `Info.plist`. Building requires macOS with
 Xcode and CocoaPods (the CocoaPods template was scaffolded; pods are installed by `npx cap sync ios` on
 macOS):
 
@@ -539,7 +545,8 @@ The live site is deployed automatically from the `main` branch by `.github/workf
   `src/styles.css`, runs `npm test`, uploads the `www/` folder as the Pages artifact, and deploys it.
   CSS changes in `src/styles.css` reach the live site without a manual build/commit.
 - `.github/workflows/ci.yml` runs on every push/PR: `npm ci`, `npm run build:css`, checks that the
-  committed `www/css/styles.css` matches the source, and runs `npm test`.
+  committed `www/css/styles.css` matches the source, runs `npm test`, and runs the headless browser
+  smoke test (`npm run test:smoke`) against the built `www/` folder.
 - **Live URL:** https://asimbaghwan.github.io/Bypass_Ticket/
 - All asset paths in `www/` are relative (`./css/...`, `./js/...`), so the site works under the
   `/Bypass_Ticket/` sub-path without configuration.
@@ -665,8 +672,9 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
 - Projects autosave only in the local IndexedDB on your device; delete them anytime in the Projects panel
   or clear site data.
 - The signed-in profile (`bypass-profile-v1`) or demo flag (`bypass-demo-mode-v1`), theme
-  (`bypass-theme`) and custom stamps (`bypass-presets-v1`) live in `localStorage`; exiting clears the
-  profile/demo flag and workspace state.
+  (`bypass-theme`), interface language (`bypass-lang`), custom stamps (`bypass-presets-v1`) and
+  downloaded custom OCR language codes (`bypass-ocr-custom-packs`) live in `localStorage`; exiting
+  clears the profile/demo flag and workspace state.
 - The Google ID token is decoded client-side only to display the signed-in profile. A production app
   with sensitive server-side data should verify the token on a backend.
 - Core libraries, fonts and OCR data are served locally. Privacy/Terms use the same bundled fonts as
@@ -685,7 +693,11 @@ keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias and
   guidance, while the iPhone/iPad PWA works with Safari sign-in out of the box.
 - OCR accuracy depends on image quality; PDF word snapping depends on the PDF having selectable text.
   Scanned PDFs without a text layer are treated like images (up to the first 3 pages for smart fields).
-- Projects larger than 60 MB are not autosaved locally; use **Save copy (.bypass)** instead.
+- Projects larger than 60 MB — including embedded page images created by page edits — are not
+  autosaved locally; use **Save copy (.bypass)** instead. Original pages stay lossless, but
+  duplicated, blank and merged pages are stored as JPEG images, so text on those derived pages is
+  not selectable after reopening and merged pages do not keep their original text layer. Page
+  operations are not part of the undo/redo history.
 - Batch processing supports up to 30 files at a time and runs on-device, so very large batches depend on
   available memory.
 - The app is not intended for forging or altering official/legal documents; always review exported

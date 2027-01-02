@@ -34,3 +34,6 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      - name: Run headless browser smoke test
+        run: npm run test:smoke
