@@ -837,7 +837,7 @@ function getObjectDescription(element) {
     if (model.kind === 'stamp') return `Stamp: ${model.text || 'STAMP'}`;
     return SHAPE_LABELS[model.kind] || 'Object';
   }
-  const text = element.querySelector('.annotation-text')?.textContent.trim();
+  const text = (element.querySelector('.annotation-text')?.textContent ?? '').trim();
   return text ? `Text: ${text}` : 'Text: (empty)';
 }
 

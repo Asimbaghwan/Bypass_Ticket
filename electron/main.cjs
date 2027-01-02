@@ -15,8 +15,6 @@ const IS_DEV = !app.isPackaged;
 let mainWindow = null;
 let localServer = null;
 let serverUrl = '';
-let printWindow = null;
-
 app.setName('Bypass Ticket');
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
@@ -227,16 +225,17 @@ function printHtml(html, pageSize = 'A4') {
     const printDir = join(tmpdir(), 'bypass-ticket-print');
     const printFile = join(printDir, `print-${Date.now()}-${Math.random().toString(36).slice(2)}.html`);
     let settled = false;
+    let jobWindow = null;
 
     const finish = (result) => {
       if (settled) return;
       settled = true;
       try {
-        if (printWindow && !printWindow.isDestroyed()) printWindow.destroy();
+        if (jobWindow && !jobWindow.isDestroyed()) jobWindow.destroy();
       } catch {
         /* ignore */
       }
-      printWindow = null;
+      jobWindow = null;
       try {
         unlinkSync(printFile);
       } catch {
@@ -253,7 +252,7 @@ function printHtml(html, pageSize = 'A4') {
       return;
     }
 
-    printWindow = new BrowserWindow({
+    jobWindow = new BrowserWindow({
       show: false,
       width: 900,
       height: 1100,
@@ -265,14 +264,14 @@ function printHtml(html, pageSize = 'A4') {
       },
     });
 
-    printWindow.webContents.once('did-finish-load', () => {
+    jobWindow.webContents.once('did-finish-load', () => {
       setTimeout(() => {
-        if (!printWindow || printWindow.isDestroyed()) {
+        if (!jobWindow || jobWindow.isDestroyed()) {
           finish({ ok: false, error: 'The print window closed unexpectedly.' });
           return;
         }
         try {
-          printWindow.webContents.print(
+          jobWindow.webContents.print(
             {
               silent: false,
               printBackground: true,
@@ -289,11 +288,11 @@ function printHtml(html, pageSize = 'A4') {
       }, 350);
     });
 
-    printWindow.webContents.once('did-fail-load', (_event, _code, description) => {
+    jobWindow.webContents.once('did-fail-load', (_event, _code, description) => {
       finish({ ok: false, error: description || 'The print page failed to load.' });
     });
 
-    printWindow.loadFile(printFile).catch((error) => {
+    jobWindow.loadFile(printFile).catch((error) => {
       finish({ ok: false, error: error.message });
     });
   });

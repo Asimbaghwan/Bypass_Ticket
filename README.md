@@ -454,7 +454,7 @@ npx cap sync ios
 npx cap open ios      # or: xcodebuild -workspace ios/App/App.xcworkspace -scheme App ...
 ```
 
-The **Build iOS** workflow (`.github/workflows/build-ios.yml`) runs on `macos-26-intel`, syncs Capacitor,
+The **Build iOS** workflow (`.github/workflows/build-ios.yml`) runs on `macos-latest`, syncs Capacitor,
 compiles with `CODE_SIGNING_ALLOWED=NO` and publishes an unsigned
 `Bypass-Ticket-<version>-ios-unsigned.ipa` artifact (attached to the release when dispatched with a tag).
 An unsigned IPA cannot be installed on a stock iPhone by itself — to run on a device, re-sign it with a
@@ -584,7 +584,7 @@ gh workflow run build-android.yml --repo Asimbaghwan/Bypass_Ticket --ref main -f
 
 ### iOS builds (`.github/workflows/build-ios.yml`)
 
-Runs on `macos-26-intel`: ensures CocoaPods, `npm ci`, `npx cap sync ios`, builds with code signing
+Runs on `macos-latest`: ensures CocoaPods, `npm ci`, `npx cap sync ios`, builds with code signing
 disabled, packages `Payload/App.app` into `Bypass-Ticket-<version>-ios-unsigned.ipa`, uploads the
 artifact, and attaches it to the release when given a tag:
 

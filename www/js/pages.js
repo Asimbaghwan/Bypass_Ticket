@@ -148,9 +148,15 @@ export function jumpToPage(pageNumber) {
   const top = Math.max(0, window.scrollY + rect.top - offset);
   window.scrollTo({ top, behavior: 'smooth' });
   if (els.pageScroll) {
-    const viewportWidth = els.pageZoomViewport?.offsetWidth || wrapper.offsetWidth;
-    const center = Math.max(0, (viewportWidth - els.pageScroll.clientWidth) / 2);
-    els.pageScroll.scrollTo({ left: center, behavior: 'smooth' });
+    const scroller = els.pageScroll;
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const scrollerRect = scroller.getBoundingClientRect();
+    const delta = wrapperRect.left + wrapperRect.width / 2 - (scrollerRect.left + scrollerRect.width / 2);
+    const maxScrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+    scroller.scrollTo({
+      left: Math.max(0, Math.min(maxScrollLeft, scroller.scrollLeft + delta)),
+      behavior: 'smooth',
+    });
   }
   updatePageControls(page);
 }

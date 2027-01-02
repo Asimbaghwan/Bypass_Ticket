@@ -54,27 +54,29 @@ async function detectFormFields(token) {
         annotations = [];
       }
       const viewport = page.getViewport({ scale: 1 });
-      if (viewport.rotation) continue;
       for (const annotation of annotations) {
         if (!annotation || annotation.subtype !== 'Widget') continue;
         const name = annotation.fieldName;
-        if (!name || seen.has(name)) continue;
+        if (!name) continue;
         const fieldType = annotation.fieldType || '';
         if (fieldType === 'Btn' || fieldType === 'Sig') continue;
         const rect = annotation.rect;
         if (!Array.isArray(rect) || rect.length < 4) continue;
-        const [rx0, ry0, rx1, ry1] = rect.map(Number);
-        if (![rx0, ry0, rx1, ry1].every(Number.isFinite)) continue;
-        const left = Math.min(rx0, rx1) / viewport.width;
-        const right = Math.max(rx0, rx1) / viewport.width;
-        const bottom = Math.min(ry0, ry1) / viewport.height;
-        const top = Math.max(ry0, ry1) / viewport.height;
+        const viewportRect = viewport.convertToViewportRectangle(rect).map(Number);
+        if (!viewportRect.every(Number.isFinite)) continue;
+        const [vx0, vy0, vx1, vy1] = viewportRect;
+        const left = Math.min(vx0, vx1) / viewport.width;
+        const right = Math.max(vx0, vx1) / viewport.width;
+        const top = Math.min(vy0, vy1) / viewport.height;
+        const bottom = Math.max(vy0, vy1) / viewport.height;
         const leftPct = clamp(left * 100, 0, 100);
-        const topPct = clamp((1 - top) * 100, 0, 100);
+        const topPct = clamp(top * 100, 0, 100);
         const widthPct = Math.min(100 - leftPct, Math.max(0, (right - left) * 100));
-        const heightPct = Math.min(100 - topPct, Math.max(0, (top - bottom) * 100));
+        const heightPct = Math.min(100 - topPct, Math.max(0, (bottom - top) * 100));
         if (widthPct < 2 || heightPct < 0.7) continue;
-        seen.add(name);
+        const fieldKey = `${pageNumber}:${name}:${leftPct.toFixed(2)}:${topPct.toFixed(2)}`;
+        if (seen.has(fieldKey)) continue;
+        seen.add(fieldKey);
         fields.push({
           pageNumber,
           name,
@@ -123,10 +125,10 @@ async function detectFormFields(token) {
           left: `${field.leftPct}%`,
           top: `${field.topPct}%`,
           cssText,
-          text: '',
+          text: field.value || '',
           placeholder: field.name,
           fontSizeAuto: 'false',
-          userEdited: 'false',
+          userEdited: field.value ? 'true' : 'false',
         },
         wrapper,
         { focus: false },

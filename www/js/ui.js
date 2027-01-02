@@ -23,6 +23,20 @@ function applyTheme(theme) {
   if (meta) meta.setAttribute('content', isDark ? '#0b1020' : '#080b14');
 }
 
+function persistTheme(theme) {
+  applyTheme(theme);
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    /* ignore */
+  }
+}
+
+function toggleTheme() {
+  const isDark = els.editorScreen?.classList.contains('dark');
+  persistTheme(isDark ? 'light' : 'dark');
+}
+
 function setupTheme() {
   let stored = 'light';
   try {
@@ -32,15 +46,7 @@ function setupTheme() {
   }
   applyTheme(stored);
   if (els.themeToggle) {
-    els.themeToggle.addEventListener('click', () => {
-      const next = els.editorScreen.classList.contains('dark') ? 'light' : 'dark';
-      applyTheme(next);
-      try {
-        localStorage.setItem(THEME_KEY, next);
-      } catch {
-        /* ignore */
-      }
-    });
+    els.themeToggle.addEventListener('click', toggleTheme);
   }
 }
 
@@ -67,11 +73,16 @@ function setupHelp() {
       }
       if (els.helpModal) openModal(els.helpModal);
     }
-    // Toggle dark mode with Ctrl+T (Mac: Cmd+T, Windows: Ctrl+T)
-    if (event.key.toLowerCase() === 't' && (event.ctrlKey || event.metaKey) && !event.altKey) {
+    // Toggle dark mode with Ctrl+Shift+T (avoids hijacking the browser new-tab shortcut).
+    if (
+      event.key.toLowerCase() === 't' &&
+      (event.ctrlKey || event.metaKey) &&
+      event.shiftKey &&
+      !event.altKey
+    ) {
+      if (!els.editorScreen || els.editorScreen.classList.contains('hidden')) return;
       event.preventDefault();
-      const isDark = els.editorScreen.classList.contains('dark');
-      applyTheme(isDark ? 'light' : 'dark');
+      toggleTheme();
     }
   });
 }

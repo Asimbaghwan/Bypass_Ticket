@@ -145,11 +145,6 @@ async function processBatch() {
         if (isPdfOutput) {
           if (combine) {
             combinedCanvases.push(...canvases);
-            outputs.push({
-              name: `${base}.pdf`,
-              detail: `${pageCount} page${pageCount > 1 ? 's' : ''} · combined`,
-              status: 'combined',
-            });
           } else {
             const config = configs[formatKey] || configs['pdf-a4-p'];
             // eslint-disable-next-line no-await-in-loop

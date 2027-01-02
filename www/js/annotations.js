@@ -831,15 +831,23 @@ async function applyDetectedWord(annotation, event, bounds, pageWrapper, { editM
   const region = createOcrRegion(event, bounds, pageWrapper);
   if (!region) return false;
 
-  const worker = await initializeOcrWorker(state.ocrLanguage);
-  if (!worker || !annotation.isConnected) return false;
+  const ocrLanguage = state.ocrLanguage;
+  const ocrGeneration = state.ocrWorkerGeneration;
+  const worker = await initializeOcrWorker(ocrLanguage);
+  if (!worker || !annotation.isConnected || ocrGeneration !== state.ocrWorkerGeneration) return false;
 
   const result = await worker.recognize(
     region.canvas,
     {},
     { blocks: true, text: true, tsv: true },
   );
-  if (!annotation.isConnected) return false;
+  if (
+    !annotation.isConnected ||
+    ocrGeneration !== state.ocrWorkerGeneration ||
+    ocrLanguage !== state.ocrLanguage
+  ) {
+    return false;
+  }
   const textElement = annotation.querySelector('.annotation-text');
   if (textElement && (textElement.textContent.trim() || textElement.dataset.userEdited === 'true')) {
     return false;
@@ -916,10 +924,8 @@ els.canvasContainer.addEventListener('click', (event) => {
     }
   }
 
-  if (
-    state.activeAnnotation &&
-    !state.activeAnnotation.querySelector('.annotation-text').textContent.trim()
-  ) {
+  const activeText = state.activeAnnotation?.querySelector('.annotation-text');
+  if (state.activeAnnotation && activeText && !activeText.textContent.trim()) {
     deleteAnnotation(state.activeAnnotation);
   }
   try {

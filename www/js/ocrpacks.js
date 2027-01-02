@@ -523,10 +523,20 @@ export async function renderOcrPacks() {
   updateStorageSummary().catch(() => {});
 }
 
-function selectOcrLanguage(code) {
+async function selectOcrLanguage(code) {
   if (!els.ocrLanguage) return;
+  try {
+    await ensureOcrOption(code);
+  } catch (error) {
+    console.error('Unable to select OCR language.', error);
+    showToast('Could not switch to that OCR language. Try downloading it first.', { type: 'error' });
+    return;
+  }
   els.ocrLanguage.value = code;
-  if (els.ocrLanguage.value !== code) return;
+  if (els.ocrLanguage.value !== code) {
+    showToast('That OCR language is not available in the selector yet.', { type: 'error' });
+    return;
+  }
   els.ocrLanguage.dispatchEvent(new Event('change', { bubbles: true }));
   closeModal(els.ocrPacksModal);
 }

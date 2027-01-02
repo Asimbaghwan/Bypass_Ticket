@@ -156,7 +156,7 @@ function saveSelectionAsPreset() {
     selection.find((element) => element.classList.contains('annotation')) ||
     (state.activeAnnotation?.isConnected ? state.activeAnnotation : null);
   if (textAnnotation) {
-    const text = textAnnotation.querySelector('.annotation-text')?.textContent.trim();
+    const text = (textAnnotation.querySelector('.annotation-text')?.textContent ?? '').trim();
     if (!text) {
       showToast('The selected text annotation is empty.', { type: 'error' });
       return;

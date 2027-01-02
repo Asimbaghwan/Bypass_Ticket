@@ -282,7 +282,6 @@ function getRedactionBoxes(wrapper) {
   wrapper.querySelectorAll('.annotation-layer > .doc-object').forEach((element) => {
     const model = element._bypassModel;
     if (!model || (model.kind !== 'redact' && model.kind !== 'whiteout')) return;
-    if (model.pageRotation) return;
     boxes.push({
       x: Number(model.x) || 0,
       y: Number(model.y) || 0,
@@ -372,7 +371,7 @@ function splitUnicodeRuns(text) {
     if (last && last.script === script) last.text += char;
     else runs.push({ script, text: char });
   }
-  return runs.map((run) => ({ ...run, text: run.text.trim() })).filter((run) => run.text);
+  return runs.filter((run) => run.text.trim());
 }
 
 async function loadUnicodeFont(pdf, script, cache, state) {
@@ -620,7 +619,8 @@ export async function exportPageRange(from, to) {
     progress: 0,
   });
   els.canvasContainer.querySelectorAll('.annotation').forEach((annotation) => {
-    if (!annotation.querySelector('.annotation-text')?.textContent.trim()) {
+    const text = (annotation.querySelector('.annotation-text')?.textContent ?? '').trim();
+    if (!text) {
       deleteAnnotation(annotation);
       notifyDocChanged('commit', 'cleanup');
     }
@@ -678,7 +678,8 @@ async function runExport(mode) {
 
   let cleanedEmpty = false;
   els.canvasContainer.querySelectorAll('.annotation').forEach((annotation) => {
-    if (!annotation.querySelector('.annotation-text')?.textContent.trim()) {
+    const text = (annotation.querySelector('.annotation-text')?.textContent ?? '').trim();
+    if (!text) {
       deleteAnnotation(annotation);
       cleanedEmpty = true;
     }

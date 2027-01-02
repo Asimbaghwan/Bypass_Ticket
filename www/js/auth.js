@@ -263,6 +263,11 @@ function configureNativeGoogleSignIn() {
     signOut: (options = {}) => capacitor.nativePromise('GoogleAuth', 'signOut', options),
   };
   const nativeGoogleButton = els.nativeGoogleButton;
+  if (!nativeGoogleButton) {
+    els.authMessage.textContent = 'Native Google sign-in is not available in this build.';
+    showGoogleTrigger(true);
+    return;
+  }
   nativeGoogleButton.hidden = false;
   nativeGoogleButton.disabled = true;
 
